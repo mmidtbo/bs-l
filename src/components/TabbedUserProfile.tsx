@@ -43,7 +43,6 @@ export default function TabbedUserProfile() {
 
     if (res.error) {
       toast.error(res.error);
-      setShowDeleteAlert(false);
       return;
     }
 

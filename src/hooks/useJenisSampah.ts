@@ -38,47 +38,54 @@ export function useJenisSampah({
     queryClient.invalidateQueries({ queryKey: ["jenis-sampah"] });
 
   const create = useMutation({
-    mutationFn: (payload: CreateJenisSampahPayload) =>
-      apiSafe.post<{ data: JenisSampah }>(JENIS_SAMPAH, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    mutationFn: async (payload: CreateJenisSampahPayload) => {
+      const res = await apiSafe.post<{ data: JenisSampah }>(
+        JENIS_SAMPAH,
+        payload,
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Jenis sampah berhasil ditambahkan.");
       invalidate();
     },
   });
 
   const update = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       payload,
     }: {
       id: string;
       payload: UpdateJenisSampahPayload;
-    }) =>
-      apiSafe.patch<{ data: JenisSampah }>(`${JENIS_SAMPAH}/${id}`, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    }) => {
+      const res = await apiSafe.patch<{ data: JenisSampah }>(
+        `${JENIS_SAMPAH}/${id}`,
+        payload,
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Jenis sampah berhasil diperbarui.");
       invalidate();
     },
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      apiSafe.post<{ data: { message: string } }>(`${JENIS_SAMPAH}/delete`, {
-        id,
-      }),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    mutationFn: async (id: string) => {
+      const res = await apiSafe.post<{ data: { message: string } }>(
+        `${JENIS_SAMPAH}/delete`,
+        { id },
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Jenis sampah berhasil dihapus.");
       invalidate();
     },

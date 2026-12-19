@@ -37,46 +37,51 @@ export function usePengepul({
     queryClient.invalidateQueries({ queryKey: ["pengepul"] });
 
   const create = useMutation({
-    mutationFn: (payload: PengepulPayload) =>
-      apiSafe.post<{ data: Pengepul }>(PENGEPUL, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    mutationFn: async (payload: PengepulPayload) => {
+      const res = await apiSafe.post<{ data: Pengepul }>(PENGEPUL, payload);
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Pengepul berhasil ditambahkan.");
       invalidate();
     },
   });
 
   const update = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       payload,
     }: {
       id: string;
       payload: Partial<PengepulPayload>;
-    }) => apiSafe.patch<{ data: Pengepul }>(`${PENGEPUL}/${id}`, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    }) => {
+      const res = await apiSafe.patch<{ data: Pengepul }>(
+        `${PENGEPUL}/${id}`,
+        payload,
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Pengepul berhasil diperbarui.");
       invalidate();
     },
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      apiSafe.post<{ data: { message: string } }>(`${PENGEPUL}/delete`, {
-        id,
-      }),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    mutationFn: async (id: string) => {
+      const res = await apiSafe.post<{ data: { message: string } }>(
+        `${PENGEPUL}/delete`,
+        { id },
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Pengepul berhasil dihapus.");
       invalidate();
     },

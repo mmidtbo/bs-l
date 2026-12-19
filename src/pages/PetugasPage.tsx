@@ -67,8 +67,7 @@ export function PetugasPage() {
         isSuperUser: canGrantSuperUser ? form.isSuperUser : undefined,
       },
       {
-        onSuccess: (res) => {
-          if (res.error) return;
+        onSuccess: () => {
           setForm({ ...EMPTY_FORM, role: form.role });
           setFormError("");
         },

@@ -9,19 +9,19 @@ import { toast } from "sonner";
 
 export function usePetugas() {
   const create = useMutation({
-    mutationFn: (payload: RegisterPetugasPayload) =>
-      apiSafe.post<{ result: Petugas }>(REGISTER, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(
-          res.error.includes("sudah ada")
-            ? "Username sudah terdaftar."
-            : res.error,
-        );
-        return;
-      }
-      toast.success("Petugas berhasil ditambahkan.");
+    mutationFn: async (payload: RegisterPetugasPayload) => {
+      const res = await apiSafe.post<{ result: Petugas }>(REGISTER, payload);
+      if (res.error) throw new Error(res.error);
+      return res.data;
     },
+    onError: (err) => {
+      toast.error(
+        err.message.includes("sudah ada")
+          ? "Username sudah terdaftar."
+          : err.message,
+      );
+    },
+    onSuccess: () => toast.success("Petugas berhasil ditambahkan."),
   });
 
   return { create };

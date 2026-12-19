@@ -37,47 +37,54 @@ export function useBankSampah({
     queryClient.invalidateQueries({ queryKey: ["bank-sampah"] });
 
   const create = useMutation({
-    mutationFn: (payload: BankSampahPayload) =>
-      apiSafe.post<{ data: BankSampah }>(BANK_SAMPAH, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    mutationFn: async (payload: BankSampahPayload) => {
+      const res = await apiSafe.post<{ data: BankSampah }>(
+        BANK_SAMPAH,
+        payload,
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Bank sampah berhasil ditambahkan.");
       invalidate();
     },
   });
 
   const update = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       payload,
     }: {
       id: string;
       payload: Partial<BankSampahPayload>;
-    }) =>
-      apiSafe.patch<{ data: BankSampah }>(`${BANK_SAMPAH}/${id}`, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    }) => {
+      const res = await apiSafe.patch<{ data: BankSampah }>(
+        `${BANK_SAMPAH}/${id}`,
+        payload,
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Bank sampah berhasil diperbarui.");
       invalidate();
     },
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) =>
-      apiSafe.post<{ data: { message: string } }>(`${BANK_SAMPAH}/delete`, {
-        id,
-      }),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    mutationFn: async (id: string) => {
+      const res = await apiSafe.post<{ data: { message: string } }>(
+        `${BANK_SAMPAH}/delete`,
+        { id },
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Bank sampah berhasil dihapus.");
       invalidate();
     },

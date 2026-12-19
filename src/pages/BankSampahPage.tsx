@@ -149,7 +149,7 @@ export function BankSampahPage() {
   const handleDelete = () => {
     if (!deleteTarget) return;
     remove.mutate(deleteTarget.id, {
-      onSettled: () => setDeleteTarget(null),
+      onSuccess: () => setDeleteTarget(null),
     });
   };
 

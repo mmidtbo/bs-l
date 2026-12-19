@@ -37,31 +37,35 @@ export function useWarga({
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["warga"] });
 
   const create = useMutation({
-    mutationFn: (payload: WargaPayload) =>
-      apiSafe.post<{ data: Warga }>(WARGA, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    mutationFn: async (payload: WargaPayload) => {
+      const res = await apiSafe.post<{ data: Warga }>(WARGA, payload);
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Warga berhasil ditambahkan.");
       invalidate();
     },
   });
 
   const update = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       payload,
     }: {
       id: string;
       payload: WargaUpdatePayload;
-    }) => apiSafe.patch<{ data: Warga }>(`${WARGA}/${id}`, payload),
-    onSuccess: (res) => {
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
+    }) => {
+      const res = await apiSafe.patch<{ data: Warga }>(
+        `${WARGA}/${id}`,
+        payload,
+      );
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: () => {
       toast.success("Warga berhasil diperbarui.");
       invalidate();
     },

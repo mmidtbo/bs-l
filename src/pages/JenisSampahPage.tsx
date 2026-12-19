@@ -149,7 +149,7 @@ export function JenisSampahPage() {
   const handleDelete = () => {
     if (!deleteTarget) return;
     remove.mutate(deleteTarget.id, {
-      onSettled: () => setDeleteTarget(null),
+      onSuccess: () => setDeleteTarget(null),
     });
   };
 
