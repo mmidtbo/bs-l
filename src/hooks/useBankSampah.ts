@@ -1,0 +1,125 @@
+import { apiSafe } from "@/lib/api/axios";
+import {
+  BANK_SAMPAH,
+  type BankSampah,
+  type BankSampahPayload,
+  type MasterList,
+} from "@/lib/types";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+const EMPTY: MasterList<BankSampah> = {
+  data: [],
+  meta: { page: 1, limit: 10, total: 0, total_page: 0 },
+};
+
+export function useBankSampah({
+  page,
+  pageSize,
+}: {
+  page: number;
+  pageSize: number;
+}) {
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ["bank-sampah", page, pageSize],
+    queryFn: async (): Promise<MasterList<BankSampah>> => {
+      const response = await apiSafe.get<MasterList<BankSampah>>(
+        `${BANK_SAMPAH}?page=${page}&limit=${pageSize}`,
+      );
+      if (response.error) throw new Error(response.error);
+      return response.data ?? EMPTY;
+    },
+  });
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["bank-sampah"] });
+
+  const create = useMutation({
+    mutationFn: (payload: BankSampahPayload) =>
+      apiSafe.post<{ data: BankSampah }>(BANK_SAMPAH, payload),
+    onSuccess: (res) => {
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Bank sampah berhasil ditambahkan.");
+      invalidate();
+    },
+  });
+
+  const update = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<BankSampahPayload>;
+    }) =>
+      apiSafe.patch<{ data: BankSampah }>(`${BANK_SAMPAH}/${id}`, payload),
+    onSuccess: (res) => {
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Bank sampah berhasil diperbarui.");
+      invalidate();
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      apiSafe.post<{ data: { message: string } }>(`${BANK_SAMPAH}/delete`, {
+        id,
+      }),
+    onSuccess: (res) => {
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Bank sampah berhasil dihapus.");
+      invalidate();
+    },
+  });
+
+  const meta = query.data?.meta;
+
+  return {
+    records: query.data?.data ?? [],
+    meta,
+    total: meta?.total ?? 0,
+    totalPages: meta?.total_page ?? 0,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
+    create,
+    update,
+    remove,
+  };
+}
+
+// Selects only ever need id, nama and tipe, so it fetches one wide page.
+export function useBankSampahOptions() {
+  const query = useQuery({
+    queryKey: ["bank-sampah", "options"],
+    queryFn: async () => {
+      const response = await apiSafe.get<MasterList<BankSampah>>(
+        `${BANK_SAMPAH}?page=1&limit=100`,
+      );
+      if (response.error) throw new Error(response.error);
+      return (response.data?.data ?? []).map((item) => ({
+        id: item.id,
+        nama: item.nama,
+        tipe: item.tipe,
+      }));
+    },
+    staleTime: 60 * 1000,
+  });
+
+  return {
+    options: query.data ?? [],
+    isError: query.isError,
+    refetch: query.refetch,
+  };
+}
