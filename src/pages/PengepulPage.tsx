@@ -30,6 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePengepul } from "@/hooks/usePengepul";
+import { Skeleton } from "@/components/ui/skeleton";
 import { type Pengepul } from "@/lib/types";
 import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import * as React from "react";
@@ -51,7 +52,7 @@ export function PengepulPage() {
   const [formError, setFormError] = React.useState("");
   const [deleteTarget, setDeleteTarget] = React.useState<Pengepul | null>(null);
 
-  const { records, meta, total, totalPages, isError, refetch, create, update, remove } =
+  const { records, meta, total, totalPages, isLoading, isFetching, isError, refetch, create, update, remove } =
     usePengepul({ page, pageSize: PAGE_SIZE });
 
   // Falling off the last page after a delete would show an empty table.
@@ -202,7 +203,17 @@ export function PengepulPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length === 0 ? (
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, rowIndex) => (
+                  <TableRow key={`skeleton-${rowIndex}`}>
+                    {Array.from({ length: 5 }).map((__, cellIndex) => (
+                      <TableCell key={cellIndex}>
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : filtered.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={5}
@@ -231,6 +242,7 @@ export function PengepulPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={isFetching || remove.isPending}
                           onClick={() => openEdit(item)}
                           aria-label={`Edit ${item.nama}`}
                         >
@@ -239,6 +251,7 @@ export function PengepulPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={isFetching || remove.isPending}
                           onClick={() => setDeleteTarget(item)}
                           aria-label={`Hapus ${item.nama}`}
                         >
@@ -262,7 +275,7 @@ export function PengepulPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page <= 1}
+            disabled={page <= 1 || isFetching}
             onClick={() => setPage((p) => p - 1)}
           >
             Sebelumnya
@@ -270,7 +283,7 @@ export function PengepulPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page >= totalPages}
+            disabled={page >= totalPages || isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
             Berikutnya

@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useBankSampah } from "@/hooks/useBankSampah";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatRupiah,
   TIPE_LABELS,
@@ -69,7 +70,7 @@ export function BankSampahPage() {
     null,
   );
 
-  const { records, meta, total, totalPages, isError, refetch, create, update, remove } =
+  const { records, meta, total, totalPages, isLoading, isFetching, isError, refetch, create, update, remove } =
     useBankSampah({ page, pageSize: PAGE_SIZE });
 
   // Falling off the last page after a delete would show an empty table.
@@ -241,7 +242,17 @@ export function BankSampahPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length === 0 ? (
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, rowIndex) => (
+                  <TableRow key={`skeleton-${rowIndex}`}>
+                    {Array.from({ length: 7 }).map((__, cellIndex) => (
+                      <TableCell key={cellIndex}>
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : filtered.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={7}
@@ -280,6 +291,7 @@ export function BankSampahPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={isFetching || remove.isPending}
                           onClick={() => openEdit(item)}
                           aria-label={`Edit ${item.nama}`}
                         >
@@ -288,6 +300,7 @@ export function BankSampahPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={isFetching || remove.isPending}
                           onClick={() => setDeleteTarget(item)}
                           aria-label={`Hapus ${item.nama}`}
                         >
@@ -311,7 +324,7 @@ export function BankSampahPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page <= 1}
+            disabled={page <= 1 || isFetching}
             onClick={() => setPage((p) => p - 1)}
           >
             Sebelumnya
@@ -319,7 +332,7 @@ export function BankSampahPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page >= totalPages}
+            disabled={page >= totalPages || isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
             Berikutnya

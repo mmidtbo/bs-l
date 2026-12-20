@@ -30,6 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useJenisSampah } from "@/hooks/useJenisSampah";
 import { formatRupiah, type JenisSampah } from "@/lib/types";
 import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
@@ -62,6 +63,8 @@ export function JenisSampahPage() {
     meta,
     total,
     totalPages,
+    isLoading,
+    isFetching,
     isError,
     refetch,
     create,
@@ -229,7 +232,17 @@ export function JenisSampahPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length === 0 ? (
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, rowIndex) => (
+                  <TableRow key={`skeleton-${rowIndex}`}>
+                    {Array.from({ length: 8 }).map((__, cellIndex) => (
+                      <TableCell key={cellIndex}>
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : filtered.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={8}
@@ -271,6 +284,7 @@ export function JenisSampahPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={isFetching || remove.isPending}
                           onClick={() => openEdit(item)}
                           aria-label={`Edit ${item.nama_sampah}`}
                         >
@@ -279,6 +293,7 @@ export function JenisSampahPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={isFetching || remove.isPending}
                           onClick={() => setDeleteTarget(item)}
                           aria-label={`Hapus ${item.nama_sampah}`}
                         >
@@ -302,7 +317,7 @@ export function JenisSampahPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page <= 1}
+            disabled={page <= 1 || isFetching}
             onClick={() => setPage((p) => p - 1)}
           >
             Sebelumnya
@@ -310,7 +325,7 @@ export function JenisSampahPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page >= totalPages}
+            disabled={page >= totalPages || isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
             Berikutnya

@@ -95,6 +95,7 @@ export function usePengepul({
     total: meta?.total ?? 0,
     totalPages: meta?.total_page ?? 0,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     refetch: query.refetch,
     create,

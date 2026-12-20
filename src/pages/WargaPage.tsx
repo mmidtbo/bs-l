@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { useBankSampahOptions } from "@/hooks/useBankSampah";
 import { useWarga } from "@/hooks/useWarga";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatRupiah,
   TIPE_LABELS,
@@ -54,7 +55,7 @@ export function WargaPage() {
   const [form, setForm] = React.useState(EMPTY_FORM);
   const [formError, setFormError] = React.useState("");
 
-  const { records, meta, total, totalPages, isError, refetch, create, update } =
+  const { records, meta, total, totalPages, isLoading, isFetching, isError, refetch, create, update } =
     useWarga({ page, pageSize: PAGE_SIZE });
   const { options, isError: optionsError } = useBankSampahOptions();
 
@@ -229,7 +230,17 @@ export function WargaPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length === 0 ? (
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, rowIndex) => (
+                  <TableRow key={`skeleton-${rowIndex}`}>
+                    {Array.from({ length: 7 }).map((__, cellIndex) => (
+                      <TableCell key={cellIndex}>
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : filtered.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={7}
@@ -275,6 +286,7 @@ export function WargaPage() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        disabled={isFetching}
                         onClick={() => openEdit(item)}
                         aria-label={`Edit ${item.nama_lengkap ?? ""}`}
                       >
@@ -297,7 +309,7 @@ export function WargaPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page <= 1}
+            disabled={page <= 1 || isFetching}
             onClick={() => setPage((p) => p - 1)}
           >
             Sebelumnya
@@ -305,7 +317,7 @@ export function WargaPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={page >= totalPages}
+            disabled={page >= totalPages || isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
             Berikutnya
