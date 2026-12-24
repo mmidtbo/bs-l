@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sidebar";
 import {
   IconRecycle,
+  IconCoins,
   IconBuildingWarehouse,
   IconTruckDelivery,
   IconUsers,
@@ -26,6 +27,11 @@ const data = {
       title: "Jenis Sampah",
       url: "/jenis-sampah",
       icon: IconRecycle,
+    },
+    {
+      title: "Harga Sampah",
+      url: "/harga-sampah",
+      icon: IconCoins,
     },
     {
       title: "Bank Sampah",

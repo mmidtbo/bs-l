@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useBankSampahOptions } from "@/hooks/useBankSampah";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useWarga } from "@/hooks/useWarga";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -54,9 +55,25 @@ export function WargaPage() {
   const [editTarget, setEditTarget] = React.useState<Warga | null>(null);
   const [form, setForm] = React.useState(EMPTY_FORM);
   const [formError, setFormError] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search);
 
-  const { records, meta, total, totalPages, isLoading, isFetching, isError, refetch, create, update } =
-    useWarga({ page, pageSize: PAGE_SIZE });
+  const {
+    records,
+    meta,
+    total,
+    totalPages,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+    create,
+    update,
+  } = useWarga({
+    page,
+    pageSize: PAGE_SIZE,
+    search: debouncedSearch,
+    idBankSampah: unitFilter === "all" ? undefined : unitFilter,
+  });
   const { options, isError: optionsError } = useBankSampahOptions();
 
   // Falling off the last page after a delete would show an empty table.
@@ -64,21 +81,10 @@ export function WargaPage() {
     if (totalPages > 0 && page > totalPages) setPage(totalPages);
   }, [totalPages, page]);
 
-  const filtered = React.useMemo(() => {
-    let result = records;
-    if (unitFilter !== "all") {
-      result = result.filter((item) => item.id_bank_sampah === unitFilter);
-    }
-    if (!search.trim()) return result;
-    const q = search.toLowerCase();
-    return result.filter(
-      (item) =>
-        item.nama_lengkap?.toLowerCase().includes(q) ||
-        item.alamat?.toLowerCase().includes(q) ||
-        item.kontak?.includes(q) ||
-        item.bank_sampah?.nama.toLowerCase().includes(q),
-    );
-  }, [records, search, unitFilter]);
+  // A new search or unit filter must start from the first filtered page.
+  React.useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, unitFilter]);
 
   const openCreate = () => {
     setEditTarget(null);
@@ -199,7 +205,7 @@ export function WargaPage() {
 
       <div className="mx-4 lg:mx-6 text-sm text-muted-foreground">
         Menampilkan{" "}
-        <span className="font-medium text-foreground">{filtered.length}</span>{" "}
+        <span className="font-medium text-foreground">{records.length}</span>{" "}
         dari <span className="font-medium text-foreground">{total}</span> warga
       </div>
 
@@ -240,7 +246,7 @@ export function WargaPage() {
                     ))}
                   </TableRow>
                 ))
-              ) : filtered.length === 0 ? (
+              ) : records.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={7}
@@ -250,7 +256,7 @@ export function WargaPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((item) => (
+                records.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">
                       {item.nama_lengkap ?? "-"}
@@ -277,7 +283,9 @@ export function WargaPage() {
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={item.status === "aktif" ? "secondary" : "outline"}
+                        variant={
+                          item.status === "aktif" ? "secondary" : "outline"
+                        }
                       >
                         {item.status === "aktif" ? "Aktif" : "Nonaktif"}
                       </Badge>
@@ -351,9 +359,7 @@ export function WargaPage() {
               </Label>
               <Select
                 value={form.idBankSampah}
-                onValueChange={(v) =>
-                  setForm({ ...form, idBankSampah: v })
-                }
+                onValueChange={(v) => setForm({ ...form, idBankSampah: v })}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Pilih bank sampah unit" />

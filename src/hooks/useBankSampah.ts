@@ -3,6 +3,7 @@ import {
   BANK_SAMPAH,
   type BankSampah,
   type BankSampahPayload,
+  type BankSampahTipe,
   type MasterList,
 } from "@/lib/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,17 +17,28 @@ const EMPTY: MasterList<BankSampah> = {
 export function useBankSampah({
   page,
   pageSize,
+  search,
+  tipe,
 }: {
   page: number;
   pageSize: number;
+  search?: string;
+  tipe?: BankSampahTipe;
 }) {
   const queryClient = useQueryClient();
+  const term = search?.trim() ?? "";
 
   const query = useQuery({
-    queryKey: ["bank-sampah", page, pageSize],
+    queryKey: ["bank-sampah", page, pageSize, term, tipe ?? "all"],
     queryFn: async (): Promise<MasterList<BankSampah>> => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(pageSize),
+      });
+      if (term) params.set("search", term);
+      if (tipe) params.set("tipe", tipe);
       const response = await apiSafe.get<MasterList<BankSampah>>(
-        `${BANK_SAMPAH}?page=${page}&limit=${pageSize}`,
+        `${BANK_SAMPAH}?${params}`,
       );
       if (response.error) throw new Error(response.error);
       return response.data ?? EMPTY;
@@ -127,6 +139,7 @@ export function useBankSampahOptions() {
 
   return {
     options: query.data ?? [],
+    isLoading: query.isLoading,
     isError: query.isError,
     refetch: query.refetch,
   };

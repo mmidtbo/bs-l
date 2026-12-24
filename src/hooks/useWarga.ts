@@ -17,24 +17,36 @@ const EMPTY: MasterList<Warga> = {
 export function useWarga({
   page,
   pageSize,
+  search,
+  idBankSampah,
 }: {
   page: number;
   pageSize: number;
+  search?: string;
+  idBankSampah?: string;
 }) {
   const queryClient = useQueryClient();
+  const term = search?.trim() ?? "";
 
   const query = useQuery({
-    queryKey: ["warga", page, pageSize],
+    queryKey: ["warga", page, pageSize, term, idBankSampah ?? "all"],
     queryFn: async (): Promise<MasterList<Warga>> => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(pageSize),
+      });
+      if (term) params.set("search", term);
+      if (idBankSampah) params.set("id_bank_sampah", idBankSampah);
       const response = await apiSafe.get<MasterList<Warga>>(
-        `${WARGA}?page=${page}&limit=${pageSize}`,
+        `${WARGA}?${params}`,
       );
       if (response.error) throw new Error(response.error);
       return response.data ?? EMPTY;
     },
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["warga"] });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["warga"] });
 
   const create = useMutation({
     mutationFn: async (payload: WargaPayload) => {

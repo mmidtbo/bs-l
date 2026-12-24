@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePengepul } from "@/hooks/usePengepul";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type Pengepul } from "@/lib/types";
@@ -51,25 +52,31 @@ export function PengepulPage() {
   const [form, setForm] = React.useState(EMPTY_FORM);
   const [formError, setFormError] = React.useState("");
   const [deleteTarget, setDeleteTarget] = React.useState<Pengepul | null>(null);
+  const debouncedSearch = useDebouncedValue(search);
 
-  const { records, meta, total, totalPages, isLoading, isFetching, isError, refetch, create, update, remove } =
-    usePengepul({ page, pageSize: PAGE_SIZE });
+  const {
+    records,
+    meta,
+    total,
+    totalPages,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+    create,
+    update,
+    remove,
+  } = usePengepul({ page, pageSize: PAGE_SIZE, search: debouncedSearch });
 
   // Falling off the last page after a delete would show an empty table.
   React.useEffect(() => {
     if (totalPages > 0 && page > totalPages) setPage(totalPages);
   }, [totalPages, page]);
 
-  const filtered = React.useMemo(() => {
-    if (!search.trim()) return records;
-    const q = search.toLowerCase();
-    return records.filter(
-      (item) =>
-        item.nama.toLowerCase().includes(q) ||
-        item.alamat?.toLowerCase().includes(q) ||
-        item.kontak?.includes(q),
-    );
-  }, [records, search]);
+  // A new search must start from the first page of the filtered set.
+  React.useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
 
   const openCreate = () => {
     setEditTarget(null);
@@ -171,7 +178,7 @@ export function PengepulPage() {
 
       <div className="mx-4 lg:mx-6 text-sm text-muted-foreground">
         Menampilkan{" "}
-        <span className="font-medium text-foreground">{filtered.length}</span>{" "}
+        <span className="font-medium text-foreground">{records.length}</span>{" "}
         dari <span className="font-medium text-foreground">{total}</span>{" "}
         pengepul
       </div>
@@ -213,7 +220,7 @@ export function PengepulPage() {
                     ))}
                   </TableRow>
                 ))
-              ) : filtered.length === 0 ? (
+              ) : records.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={5}
@@ -223,7 +230,7 @@ export function PengepulPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((item) => (
+                records.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">{item.nama}</TableCell>
                     <TableCell>{item.kontak ?? "-"}</TableCell>
@@ -232,7 +239,9 @@ export function PengepulPage() {
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={item.status === "aktif" ? "secondary" : "outline"}
+                        variant={
+                          item.status === "aktif" ? "secondary" : "outline"
+                        }
                       >
                         {item.status === "aktif" ? "Aktif" : "Nonaktif"}
                       </Badge>

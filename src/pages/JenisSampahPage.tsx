@@ -9,7 +9,6 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -21,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -30,21 +30,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useJenisSampah } from "@/hooks/useJenisSampah";
-import { formatRupiah, type JenisSampah } from "@/lib/types";
+import type { JenisSampah } from "@/lib/types";
 import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import * as React from "react";
 
 const PAGE_SIZE = 10;
+const COL_COUNT = 4;
 
 const EMPTY_FORM = {
   nama: "",
   deskripsi: "",
   satuan: "kg",
-  hargaNasabah: "",
-  hargaBsu: "",
-  hargaPengepul: "",
 };
 
 export function JenisSampahPage() {
@@ -57,6 +55,7 @@ export function JenisSampahPage() {
   const [deleteTarget, setDeleteTarget] = React.useState<JenisSampah | null>(
     null,
   );
+  const debouncedSearch = useDebouncedValue(search);
 
   const {
     records,
@@ -70,22 +69,22 @@ export function JenisSampahPage() {
     create,
     update,
     remove,
-  } = useJenisSampah({ page, pageSize: PAGE_SIZE });
+  } = useJenisSampah({
+    page,
+    pageSize: PAGE_SIZE,
+    search: debouncedSearch,
+  });
+
+  const term = debouncedSearch.trim();
 
   // Falling off the last page after a delete would show an empty table.
   React.useEffect(() => {
     if (totalPages > 0 && page > totalPages) setPage(totalPages);
   }, [totalPages, page]);
 
-  const filtered = React.useMemo(() => {
-    if (!search.trim()) return records;
-    const q = search.toLowerCase();
-    return records.filter(
-      (item) =>
-        item.nama_sampah.toLowerCase().includes(q) ||
-        item.deskripsi?.toLowerCase().includes(q),
-    );
-  }, [records, search]);
+  React.useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
 
   const openCreate = () => {
     setEditTarget(null);
@@ -100,9 +99,6 @@ export function JenisSampahPage() {
       nama: item.nama_sampah,
       deskripsi: item.deskripsi ?? "",
       satuan: item.satuan,
-      hargaNasabah: String(Number(item.harga_nasabah)),
-      hargaBsu: String(Number(item.harga_bsu)),
-      hargaPengepul: String(Number(item.harga_pengepul)),
     });
     setFormError("");
     setShowDialog(true);
@@ -117,36 +113,33 @@ export function JenisSampahPage() {
       return;
     }
 
-    const prices = {
-      harga_nasabah: Number(form.hargaNasabah),
-      harga_bsu: Number(form.hargaBsu),
-      harga_pengepul: Number(form.hargaPengepul),
-    };
-    if (
-      Object.values(prices).some(
-        (value) => !Number.isFinite(value) || value <= 0,
-      )
-    ) {
-      setFormError("Harga harus angka lebih dari 0.");
+    const deskripsi = form.deskripsi.trim();
+    if (deskripsi && deskripsi.length < 2) {
+      setFormError("Deskripsi minimal 2 karakter.");
       return;
     }
 
     const payload = {
       nama_sampah: form.nama.trim(),
-      deskripsi: form.deskripsi.trim() || undefined,
       satuan: form.satuan.trim() || "kg",
-      ...prices,
     };
 
     if (editTarget) {
+      // Update accepts null to clear deskripsi; create does not.
       update.mutate(
-        { id: editTarget.id, payload },
+        {
+          id: editTarget.id,
+          payload: { ...payload, deskripsi: deskripsi || null },
+        },
         { onSuccess: () => setShowDialog(false) },
       );
       return;
     }
 
-    create.mutate(payload, { onSuccess: () => setShowDialog(false) });
+    create.mutate(
+      { ...payload, deskripsi: deskripsi || undefined },
+      { onSuccess: () => setShowDialog(false) },
+    );
   };
 
   const handleDelete = () => {
@@ -157,6 +150,7 @@ export function JenisSampahPage() {
   };
 
   const busy = create.isPending || update.isPending;
+  const deleteBusy = remove.isPending;
 
   return (
     <div className="space-y-6">
@@ -164,7 +158,7 @@ export function JenisSampahPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Jenis Sampah</h1>
           <p className="text-muted-foreground">
-            Master jenis sampah dan harga tiap tingkat
+            Kelola master jenis sampah tanpa harga
           </p>
         </div>
         <Button onClick={openCreate}>
@@ -175,7 +169,7 @@ export function JenisSampahPage() {
 
       <Card className="mx-4 lg:mx-6">
         <CardContent>
-          <div className="relative">
+          <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               placeholder="Cari nama atau deskripsi sampah..."
@@ -197,7 +191,7 @@ export function JenisSampahPage() {
 
       <div className="mx-4 lg:mx-6 text-sm text-muted-foreground">
         Menampilkan{" "}
-        <span className="font-medium text-foreground">{filtered.length}</span>{" "}
+        <span className="font-medium text-foreground">{records.length}</span>{" "}
         dari <span className="font-medium text-foreground">{total}</span> jenis
         sampah
       </div>
@@ -224,10 +218,6 @@ export function JenisSampahPage() {
                 <TableHead>Nama</TableHead>
                 <TableHead>Deskripsi</TableHead>
                 <TableHead>Satuan</TableHead>
-                <TableHead className="text-right">Harga Nasabah</TableHead>
-                <TableHead className="text-right">Harga BSU</TableHead>
-                <TableHead className="text-right">Harga Pengepul</TableHead>
-                <TableHead>Status</TableHead>
                 <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
@@ -235,56 +225,40 @@ export function JenisSampahPage() {
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, rowIndex) => (
                   <TableRow key={`skeleton-${rowIndex}`}>
-                    {Array.from({ length: 8 }).map((__, cellIndex) => (
+                    {Array.from({ length: COL_COUNT }).map((__, cellIndex) => (
                       <TableCell key={cellIndex}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
                     ))}
                   </TableRow>
                 ))
-              ) : filtered.length === 0 ? (
+              ) : records.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={8}
+                    colSpan={COL_COUNT}
                     className="h-24 text-center text-muted-foreground"
                   >
-                    Data jenis sampah tidak ditemukan.
+                    {term
+                      ? "Jenis sampah tidak ditemukan."
+                      : "Belum ada jenis sampah."}
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((item) => (
+                records.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">
                       {item.nama_sampah}
                     </TableCell>
-                    <TableCell className="max-w-48 truncate text-muted-foreground">
+                    <TableCell className="max-w-96 truncate text-muted-foreground">
                       {item.deskripsi ?? "-"}
                     </TableCell>
                     <TableCell>{item.satuan}</TableCell>
-                    <TableCell className="text-right">
-                      {formatRupiah(Number(item.harga_nasabah))}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {formatRupiah(Number(item.harga_bsu))}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {formatRupiah(Number(item.harga_pengepul))}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          item.status === "aktif" ? "secondary" : "outline"
-                        }
-                      >
-                        {item.status === "aktif" ? "Aktif" : "Nonaktif"}
-                      </Badge>
-                    </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <Button
                           variant="ghost"
                           size="icon"
-                          disabled={isFetching || remove.isPending}
+                          disabled={isFetching || deleteBusy || busy}
                           onClick={() => openEdit(item)}
                           aria-label={`Edit ${item.nama_sampah}`}
                         >
@@ -293,7 +267,7 @@ export function JenisSampahPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          disabled={isFetching || remove.isPending}
+                          disabled={isFetching || deleteBusy || busy}
                           onClick={() => setDeleteTarget(item)}
                           aria-label={`Hapus ${item.nama_sampah}`}
                         >
@@ -373,55 +347,9 @@ export function JenisSampahPage() {
                 onChange={(e) => setForm({ ...form, satuan: e.target.value })}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="js-harga-nasabah">
-                Harga Nasabah <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="js-harga-nasabah"
-                type="number"
-                min="1"
-                step="any"
-                placeholder="contoh: 1100"
-                value={form.hargaNasabah}
-                onChange={(e) =>
-                  setForm({ ...form, hargaNasabah: e.target.value })
-                }
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="js-harga-bsu">
-                Harga BSU <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="js-harga-bsu"
-                type="number"
-                min="1"
-                step="any"
-                placeholder="contoh: 1300"
-                value={form.hargaBsu}
-                onChange={(e) => setForm({ ...form, hargaBsu: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="js-harga-pengepul">
-                Harga Pengepul <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="js-harga-pengepul"
-                type="number"
-                min="1"
-                step="any"
-                placeholder="contoh: 1500"
-                value={form.hargaPengepul}
-                onChange={(e) =>
-                  setForm({ ...form, hargaPengepul: e.target.value })
-                }
-                required
-              />
-            </div>
+            <p className="text-xs text-muted-foreground">
+              Harga diatur terpisah di menu Harga Sampah.
+            </p>
             {formError && (
               <p className="text-sm text-destructive">{formError}</p>
             )}
@@ -445,7 +373,7 @@ export function JenisSampahPage() {
       <AlertDialog
         open={!!deleteTarget}
         onOpenChange={(open) => {
-          if (!open && !remove.isPending) setDeleteTarget(null);
+          if (!open && !deleteBusy) setDeleteTarget(null);
         }}
       >
         <AlertDialogContent>
@@ -456,19 +384,17 @@ export function JenisSampahPage() {
             <AlertDialogTitle>Konfirmasi Hapus</AlertDialogTitle>
             <AlertDialogDescription>
               Jenis sampah <strong>{deleteTarget?.nama_sampah}</strong> akan
-              dihapus permanen. Lanjutkan?
+              dihapus permanen beserta seluruh harganya. Lanjutkan?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>
-              Batal
-            </AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteBusy}>Batal</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={handleDelete}
-              disabled={remove.isPending}
+              disabled={deleteBusy}
             >
-              {remove.isPending ? "Menghapus..." : "Ya, Hapus"}
+              {deleteBusy ? "Menghapus..." : "Ya, Hapus"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

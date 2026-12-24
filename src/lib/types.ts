@@ -53,19 +53,57 @@ export type UserResponse = {
 
 export type User = Petugas;
 
-export type JenisSampahStatus = "aktif" | "nonaktif";
+export type HargaTipe = "bsi" | "bsu" | "pengepul";
 
+// Master jenis_sampah: no price fields, prices live in their own tables.
 export interface JenisSampah {
   id: string;
   nama_sampah: string;
   deskripsi: string | null;
   satuan: string;
-  status: JenisSampahStatus;
-  harga_nasabah: string | number;
-  harga_bsu: string | number;
-  harga_pengepul: string | number;
   created_at: string;
 }
+
+// Per-bank price rows: they carry their owner's price instead of the global
+// one. harga_*_id is the price row's own PK, which the PATCH/delete routes take.
+export interface HargaSampahBSI {
+  id: string;
+  nama_sampah: string;
+  deskripsi: string | null;
+  satuan: string;
+  harga_bsi_id: string | null;
+  bank_sampah_id: string | null;
+  bank_sampah_nama: string | null;
+  harga_bsi: string | number | null;
+  created_at: string;
+}
+
+export interface HargaSampahBSU {
+  harga_bsu_id: string;
+  jenis_sampah_id: string;
+  nama_sampah: string;
+  satuan: string;
+  deskripsi: string | null;
+  status: "aktif" | "nonaktif";
+  harga_nasabah: string | number;
+  bank_sampah_id: string;
+  bank_sampah_nama: string;
+}
+
+export interface HargaSampahPengepul {
+  harga_pengepul_id: string;
+  nama_sampah: string;
+  satuan: string;
+  deskripsi: string | null;
+  status: "aktif" | "nonaktif";
+  harga_pengepul: string | number;
+  pengepul_nama: string;
+}
+
+export type HargaSampahRow =
+  | HargaSampahBSI
+  | HargaSampahBSU
+  | HargaSampahPengepul;
 
 export interface BankSampah {
   id: string;
@@ -116,16 +154,38 @@ export interface MasterList<T> {
   meta: MasterMeta;
 }
 
+// Jenis sampah is global master data; every price lives in its own table.
 export type CreateJenisSampahPayload = {
   nama_sampah: string;
   deskripsi?: string;
   satuan?: string;
-  harga_nasabah: number;
-  harga_bsu: number;
-  harga_pengepul: number;
 };
 
-export type UpdateJenisSampahPayload = Partial<CreateJenisSampahPayload>;
+// The update schema accepts null to clear deskripsi, unlike create.
+export type UpdateJenisSampahPayload = Partial<
+  Omit<CreateJenisSampahPayload, "deskripsi">
+> & {
+  deskripsi?: string | null;
+};
+
+// Prices are owned by a bank/pengepul; each level has its own create shape.
+export type CreateHargaBSIPayload = {
+  id_bank_sampah: string;
+  id_jenis_sampah: string;
+  harga_bsi: number;
+};
+
+export type CreateHargaBSUPayload = {
+  id_bank_sampah: string;
+  id_jenis_sampah: string;
+  harga_nasabah: number;
+};
+
+export type CreateHargaPengepulPayload = {
+  id_pengepul: string;
+  id_jenis_sampah: string;
+  harga_pengepul: number;
+};
 
 export type BankSampahPayload = {
   nama: string;

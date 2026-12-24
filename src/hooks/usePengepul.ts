@@ -16,17 +16,25 @@ const EMPTY: MasterList<Pengepul> = {
 export function usePengepul({
   page,
   pageSize,
+  search,
 }: {
   page: number;
   pageSize: number;
+  search?: string;
 }) {
   const queryClient = useQueryClient();
+  const term = search?.trim() ?? "";
 
   const query = useQuery({
-    queryKey: ["pengepul", page, pageSize],
+    queryKey: ["pengepul", page, pageSize, term],
     queryFn: async (): Promise<MasterList<Pengepul>> => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(pageSize),
+      });
+      if (term) params.set("search", term);
       const response = await apiSafe.get<MasterList<Pengepul>>(
-        `${PENGEPUL}?page=${page}&limit=${pageSize}`,
+        `${PENGEPUL}?${params}`,
       );
       if (response.error) throw new Error(response.error);
       return response.data ?? EMPTY;
@@ -101,5 +109,30 @@ export function usePengepul({
     create,
     update,
     remove,
+  };
+}
+
+// Pengepul is not a bank_sampah, so its price selector needs its own options.
+export function usePengepulOptions() {
+  const query = useQuery({
+    queryKey: ["pengepul", "options"],
+    queryFn: async () => {
+      const response = await apiSafe.get<MasterList<Pengepul>>(
+        `${PENGEPUL}?page=1&limit=100`,
+      );
+      if (response.error) throw new Error(response.error);
+      return (response.data?.data ?? []).map((item) => ({
+        id: item.id,
+        nama: item.nama,
+      }));
+    },
+    staleTime: 60 * 1000,
+  });
+
+  return {
+    options: query.data ?? [],
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
   };
 }
