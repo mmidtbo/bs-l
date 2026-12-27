@@ -1,3 +1,14 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,7 +46,7 @@ import {
   type Warga,
   type WargaUpdatePayload,
 } from "@/lib/types";
-import { Pencil, Plus, Search, X } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import * as React from "react";
 
 const PAGE_SIZE = 10;
@@ -53,6 +64,7 @@ export function WargaPage() {
   const [unitFilter, setUnitFilter] = React.useState("all");
   const [showDialog, setShowDialog] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState<Warga | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<Warga | null>(null);
   const [form, setForm] = React.useState(EMPTY_FORM);
   const [formError, setFormError] = React.useState("");
   const debouncedSearch = useDebouncedValue(search);
@@ -68,6 +80,7 @@ export function WargaPage() {
     refetch,
     create,
     update,
+    remove,
   } = useWarga({
     page,
     pageSize: PAGE_SIZE,
@@ -154,6 +167,13 @@ export function WargaPage() {
       },
       { onSuccess: () => setShowDialog(false) },
     );
+  };
+
+  const handleDelete = () => {
+    if (!deleteTarget) return;
+    remove.mutate(deleteTarget.id, {
+      onSuccess: () => setDeleteTarget(null),
+    });
   };
 
   const busy = create.isPending || update.isPending;
@@ -296,15 +316,26 @@ export function WargaPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={isFetching}
-                        onClick={() => openEdit(item)}
-                        aria-label={`Edit ${item.nama_lengkap ?? ""}`}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={isFetching || remove.isPending}
+                          onClick={() => openEdit(item)}
+                          aria-label={`Edit ${item.nama_lengkap ?? ""}`}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={isFetching || remove.isPending}
+                          onClick={() => setDeleteTarget(item)}
+                          aria-label={`Hapus ${item.nama_lengkap ?? ""}`}
+                        >
+                          <Trash2 className="size-4 text-destructive" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -415,6 +446,41 @@ export function WargaPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open && !remove.isPending) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia>
+              <Trash2 className="size-5" />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Konfirmasi Hapus</AlertDialogTitle>
+            <AlertDialogDescription>
+              Warga <strong>{deleteTarget?.nama_lengkap ?? "-"}</strong> akan
+              dihapus. Jika belum memiliki riwayat setoran/transaksi, data akan
+              dihapus permanen; jika sudah ada riwayat, statusnya diubah menjadi{" "}
+              <strong>Nonaktif</strong> agar riwayat dan saldo tetap tersimpan.
+              Lanjutkan?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>
+              Batal
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={remove.isPending}
+            >
+              {remove.isPending ? "Menghapus..." : "Ya, Hapus"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

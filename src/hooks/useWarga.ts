@@ -83,6 +83,23 @@ export function useWarga({
     },
   });
 
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiSafe.post<{
+        action: "deleted" | "deactivated";
+        message: string;
+      }>(`${WARGA}/delete`, { id });
+      if (res.error) throw new Error(res.error);
+      return res.data;
+    },
+    onError: (err) => toast.error(err.message),
+    onSuccess: (result) => {
+      toast.success(result?.message ?? "Warga berhasil dihapus.");
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["penimbangan"] });
+    },
+  });
+
   const meta = query.data?.meta;
 
   return {
@@ -96,5 +113,6 @@ export function useWarga({
     refetch: query.refetch,
     create,
     update,
+    remove,
   };
 }

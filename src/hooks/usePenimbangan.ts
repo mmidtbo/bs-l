@@ -67,7 +67,10 @@ export function useWargaOptions({
       if (term) params.set("search", term);
       const response = await apiSafe.get<MasterList<Warga>>(`${WARGA}?${params}`);
       if (response.error) throw new Error(response.error);
-      return response.data?.data ?? [];
+      // Deactivated warga must not be selectable for new deposits.
+      return (response.data?.data ?? []).filter(
+        (item) => item.status !== "nonaktif",
+      );
     },
     staleTime: 60 * 1000,
   });
