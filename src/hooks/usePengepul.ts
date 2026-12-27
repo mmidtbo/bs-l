@@ -1,4 +1,4 @@
-import { apiSafe } from "@/lib/api/axios";
+import { apiSafe, ApiError } from "@/lib/api/axios";
 import {
   PENGEPUL,
   type MasterList,
@@ -105,6 +105,7 @@ export function usePengepul({
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isError: query.isError,
+    loadError: query.error instanceof Error ? query.error.message : null,
     refetch: query.refetch,
     create,
     update,
@@ -120,7 +121,8 @@ export function usePengepulOptions() {
       const response = await apiSafe.get<MasterList<Pengepul>>(
         `${PENGEPUL}?page=1&limit=100`,
       );
-      if (response.error) throw new Error(response.error);
+      if (response.error)
+        throw new ApiError(response.error, response.status);
       return (response.data?.data ?? []).map((item) => ({
         id: item.id,
         nama: item.nama,
@@ -133,6 +135,9 @@ export function usePengepulOptions() {
     options: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
+    loadError: query.error instanceof Error ? query.error.message : null,
+    loadStatus:
+      query.error instanceof ApiError ? query.error.status : undefined,
     refetch: query.refetch,
   };
 }

@@ -8,12 +8,17 @@ import { useAuth } from "@/hooks/useAuth";
 import { AccountPage } from "@/pages/AccountPage";
 import { BankSampahPage } from "@/pages/BankSampahPage";
 import { HargaSampahPage } from "@/pages/HargaSampahPage";
+import { HistoryPage } from "@/pages/HistoryPage";
 import { JenisSampahPage } from "@/pages/JenisSampahPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { PengepulPage } from "@/pages/PengepulPage";
+import { PenimbanganPage } from "@/pages/PenimbanganPage";
+import { PenjualanIndukPage } from "@/pages/PenjualanIndukPage";
+import { PenjualanPengepulPage } from "@/pages/PenjualanPengepulPage";
 import { PetugasPage } from "@/pages/PetugasPage";
 import { WargaPage } from "@/pages/WargaPage";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { RekapWargaPage } from "./pages/RekapWargaPage";
 
 function RequireAuth() {
   const { user } = useAuth();
@@ -91,9 +96,17 @@ function AppContent() {
           <Route index element={<Navigate to="/jenis-sampah" replace />} />
           <Route path="jenis-sampah" element={<JenisSampahPage />} />
           <Route path="harga-sampah" element={<HargaSampahPage />} />
+          <Route path="penimbangan" element={<PenimbanganPage />} />
+          <Route path="penjualan-induk" element={<PenjualanIndukPage />} />
+          <Route
+            path="penjualan-pengepul"
+            element={<PenjualanPengepulPage />}
+          />
+          <Route path="history" element={<HistoryPage />} />
           <Route path="bank-sampah" element={<BankSampahPage />} />
           <Route path="warga" element={<WargaPage />} />
           <Route path="pengepul" element={<PengepulPage />} />
+          <Route path="rekap-warga" element={<RekapWargaPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="petugas" element={<PetugasPage />} />

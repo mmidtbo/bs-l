@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useAuth } from "@/hooks/useAuth";
 import { useBankSampahOptions } from "@/hooks/useBankSampah";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useHargaSampah, usePricedJenisOptions } from "@/hooks/useHargaSampah";
@@ -97,6 +98,7 @@ type DeleteTarget = {
 };
 
 export function HargaSampahPage() {
+  const { user } = useAuth();
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState("");
   // Two-step picker: level first, then the bank that owns the prices.
@@ -118,13 +120,84 @@ export function HargaSampahPage() {
   const debouncedSearch = useDebouncedValue(search);
 
   const {
+    options: bankOptions,
+    isLoading: bankLoading,
+    isError: bankError,
+    loadError: bankLoadError,
+    loadStatus: bankLoadStatus,
+    refetch: refetchBank,
+  } = useBankSampahOptions();
+  const {
+    options: pengepulOptions,
+    isLoading: pengepulLoading,
+    isError: pengepulError,
+    loadError: pengepulLoadError,
+    loadStatus: pengepulLoadStatus,
+    refetch: refetchPengepul,
+  } = usePengepulOptions();
+  const {
+    options: jsOptions,
+    isLoading: jsLoading,
+    loadError: jsLoadError,
+    loadStatus: jsLoadStatus,
+    refetch: refetchJs,
+  } = useJenisSampahOptions();
+
+  const isAdmin = user?.role === "admin" || user?.isSuperUser === true;
+
+  // Owner options follow the backend tenant scope so a bound petugas never
+  // requests another unit's prices. Pengepul prices stay outside bank_sampah.
+  const choices = React.useMemo(() => {
+    if (!level) return [];
+    if (level === "pengepul") {
+      return pengepulOptions.map(({ id, nama }) => ({ id, nama }));
+    }
+    if (isAdmin) {
+      return bankOptions
+        .filter((option) => option.tipe === level)
+        .map(({ id, nama }) => ({ id, nama }));
+    }
+    // petugas_bsu may read any BSI's prices (backend resolveBsiPriceReadScope),
+    // while write actions remain restricted to the petugas' own unit.
+    if (level === "bsi" && user?.role === "petugas_bsu") {
+      return bankOptions
+        .filter((option) => option.tipe === "bsi")
+        .map(({ id, nama }) => ({ id, nama }));
+    }
+    return bankOptions
+      .filter(
+        (option) =>
+          option.tipe === level && option.id === user?.id_bank_sampah,
+      )
+      .map(({ id, nama }) => ({ id, nama }));
+  }, [level, bankOptions, pengepulOptions, isAdmin, user]);
+
+  const choicesLoading =
+    (level === "pengepul" ? pengepulLoading : bankLoading) && !choices.length;
+  const choicesError = level === "pengepul" ? pengepulError : bankError;
+
+  // A stale owner id from another account must not keep fetching forbidden prices.
+  React.useEffect(() => {
+    if (
+      !choicesLoading &&
+      !choicesError &&
+      selectedId &&
+      !choices.some((c) => c.id === selectedId)
+    ) {
+      setSelectedId("");
+    }
+  }, [choices, choicesLoading, choicesError, selectedId]);
+
+  const allowFetch = choices.some((choice) => choice.id === selectedId);
+  const {
     records,
     meta,
     total,
     totalPages,
     isLoading,
     isFetching,
-    isError,
+    loadError,
+    loadStatus,
     refetch,
     createHarga,
     updateHarga,
@@ -135,32 +208,18 @@ export function HargaSampahPage() {
     search: debouncedSearch,
     tipe: level || undefined,
     idRef: selectedId || undefined,
+    allowFetch,
   });
-  const {
-    options: bankOptions,
-    isLoading: bankLoading,
-    isError: bankError,
-    refetch: refetchBank,
-  } = useBankSampahOptions();
-  const {
-    options: pengepulOptions,
-    isLoading: pengepulLoading,
-    isError: pengepulError,
-    refetch: refetchPengepul,
-  } = usePengepulOptions();
-  const {
-    options: jsOptions,
-    isLoading: jsLoading,
-    isError: jsError,
-    refetch: refetchJs,
-  } = useJenisSampahOptions();
   const {
     pricedNames,
     isLoading: pricedLoading,
+    loadError: pricedLoadError,
+    loadStatus: pricedLoadStatus,
     refetch: refetchPriced,
   } = usePricedJenisOptions({
     tipe: level || undefined,
     idRef: selectedId || undefined,
+    allowFetch,
   });
 
   // Falling off the last page after a delete would show an empty table.
@@ -178,21 +237,21 @@ export function HargaSampahPage() {
     setSelectedId("");
   }, [level]);
 
-  // Pengepul lives outside bank_sampah, so its options come from elsewhere.
-  const choices = React.useMemo(() => {
-    if (!level) return [];
-    if (level === "pengepul") {
-      return pengepulOptions.map(({ id, nama }) => ({ id, nama }));
-    }
-    return bankOptions
-      .filter((option) => option.tipe === level)
-      .map(({ id, nama }) => ({ id, nama }));
-  }, [level, bankOptions, pengepulOptions]);
-
-  const choicesLoading =
-    (level === "pengepul" ? pengepulLoading : bankLoading) && !choices.length;
-  const choicesError = level === "pengepul" ? pengepulError : bankError;
   const optionsReady = !!level && !!selectedId;
+  const canWrite =
+    optionsReady &&
+    (isAdmin ||
+      (level !== "pengepul" && selectedId === user?.id_bank_sampah));
+  const loadFailure = [
+    { message: loadError, status: loadStatus },
+    { message: pricedLoadError, status: pricedLoadStatus },
+    { message: bankLoadError, status: bankLoadStatus },
+    { message: jsLoadError, status: jsLoadStatus },
+    { message: pengepulLoadError, status: pengepulLoadStatus },
+  ].find((item) => item.message);
+  const isForbidden =
+    loadFailure?.status === 403 ||
+    loadFailure?.message?.includes("Tidak boleh mengakses unit lain") === true;
   const showStatus = level === "bsu" || level === "pengepul";
   const isBsi = level === "bsi";
   const colCount = 3 + (showStatus ? 1 : 0) + 1 + 1;
@@ -285,8 +344,8 @@ export function HargaSampahPage() {
             Harga jenis sampah per bank sampah dan pengepul
           </p>
         </div>
-        {level && (
-          <Button onClick={openCreateHarga} disabled={!selectedId}>
+        {canWrite && (
+          <Button onClick={openCreateHarga}>
             <Plus />
             Tambah Harga
           </Button>
@@ -368,28 +427,40 @@ export function HargaSampahPage() {
 
       {optionsReady && (
         <p className="mx-4 lg:mx-6 text-xs text-muted-foreground">
-          Harga dapat ditambah, diubah, dan dihapus.
+          {canWrite
+            ? "Harga dapat ditambah, diubah, dan dihapus."
+            : "Hanya dapat dilihat (lihat saja)."}
         </p>
       )}
 
-      {isError || jsError || bankError || pengepulError ? (
-        <div className="mx-4 lg:mx-6 rounded-lg border border-destructive/40 bg-destructive/5 p-6 text-center">
-          <p className="text-sm text-destructive">Gagal memuat data harga.</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={() => {
-              refetch();
-              refetchJs();
-              refetchBank();
-              refetchPengepul();
-              refetchPriced();
-            }}
-          >
-            Coba Lagi
-          </Button>
-        </div>
+      {loadFailure ? (
+        isForbidden ? (
+          <div className="mx-4 lg:mx-6 rounded-lg border border-amber-500/40 bg-amber-500/5 p-6 text-center">
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              {loadFailure.message}
+            </p>
+          </div>
+        ) : (
+          <div className="mx-4 lg:mx-6 rounded-lg border border-destructive/40 bg-destructive/5 p-6 text-center">
+            <p className="text-sm text-destructive">
+              Gagal memuat data harga: {loadFailure.message}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                refetch();
+                refetchJs();
+                refetchBank();
+                refetchPengepul();
+                refetchPriced();
+              }}
+            >
+              Coba Lagi
+            </Button>
+          </div>
+        )
       ) : !level ? (
         <div className="mx-4 lg:mx-6 rounded-lg border p-12 text-center text-sm text-muted-foreground">
           Pilih tingkat bank sampah (BSU, BSI, atau Pengepul) untuk melihat
@@ -482,6 +553,7 @@ export function HargaSampahPage() {
                             variant="ghost"
                             size="icon"
                             disabled={
+                              !canWrite ||
                               !hargaId ||
                               isFetching ||
                               editHargaBusy ||
@@ -496,6 +568,7 @@ export function HargaSampahPage() {
                             variant="ghost"
                             size="icon"
                             disabled={
+                              !canWrite ||
                               !hargaId ||
                               isFetching ||
                               editHargaBusy ||

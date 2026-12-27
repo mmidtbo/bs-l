@@ -1,4 +1,4 @@
-import { apiSafe } from "@/lib/api/axios";
+import { apiSafe, ApiError } from "@/lib/api/axios";
 import {
   BANK_SAMPAH,
   type BankSampah,
@@ -112,6 +112,7 @@ export function useBankSampah({
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isError: query.isError,
+    loadError: query.error instanceof Error ? query.error.message : null,
     refetch: query.refetch,
     create,
     update,
@@ -127,11 +128,13 @@ export function useBankSampahOptions() {
       const response = await apiSafe.get<MasterList<BankSampah>>(
         `${BANK_SAMPAH}?page=1&limit=100`,
       );
-      if (response.error) throw new Error(response.error);
+      if (response.error)
+        throw new ApiError(response.error, response.status);
       return (response.data?.data ?? []).map((item) => ({
         id: item.id,
         nama: item.nama,
         tipe: item.tipe,
+        saldo_kas: item.saldo_kas,
       }));
     },
     staleTime: 60 * 1000,
@@ -141,6 +144,9 @@ export function useBankSampahOptions() {
     options: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
+    loadError: query.error instanceof Error ? query.error.message : null,
+    loadStatus:
+      query.error instanceof ApiError ? query.error.status : undefined,
     refetch: query.refetch,
   };
 }

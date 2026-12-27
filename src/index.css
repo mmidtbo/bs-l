@@ -194,3 +194,29 @@
     @apply bg-background text-foreground;
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #struk-penimbangan,
+  #struk-penimbangan *,
+  #struk-penjualan-induk,
+  #struk-penjualan-induk *,
+  #struk-penjualan-pengepul,
+  #struk-penjualan-pengepul * {
+    visibility: visible;
+    color: #000 !important;
+    background: transparent !important;
+  }
+  #struk-penimbangan,
+  #struk-penjualan-induk,
+  #struk-penjualan-pengepul {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 58mm;
+    padding: 3mm;
+    font-size: 10px;
+  }
+}

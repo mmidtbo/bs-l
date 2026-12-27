@@ -30,6 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useJenisSampah } from "@/hooks/useJenisSampah";
 import type { JenisSampah } from "@/lib/types";
@@ -46,6 +47,8 @@ const EMPTY_FORM = {
 };
 
 export function JenisSampahPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === "admin" || user?.isSuperUser === true;
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState("");
   const [showDialog, setShowDialog] = React.useState(false);
@@ -161,10 +164,12 @@ export function JenisSampahPage() {
             Kelola master jenis sampah tanpa harga
           </p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus />
-          Tambah Jenis Sampah
-        </Button>
+        {canManage && (
+          <Button onClick={openCreate}>
+            <Plus />
+            Tambah Jenis Sampah
+          </Button>
+        )}
       </div>
 
       <Card className="mx-4 lg:mx-6">
@@ -218,14 +223,14 @@ export function JenisSampahPage() {
                 <TableHead>Nama</TableHead>
                 <TableHead>Deskripsi</TableHead>
                 <TableHead>Satuan</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
+                {canManage && <TableHead className="text-right">Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, rowIndex) => (
                   <TableRow key={`skeleton-${rowIndex}`}>
-                    {Array.from({ length: COL_COUNT }).map((__, cellIndex) => (
+                    {Array.from({ length: canManage ? COL_COUNT : COL_COUNT - 1 }).map((__, cellIndex) => (
                       <TableCell key={cellIndex}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -235,7 +240,7 @@ export function JenisSampahPage() {
               ) : records.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={COL_COUNT}
+                    colSpan={canManage ? COL_COUNT : COL_COUNT - 1}
                     className="h-24 text-center text-muted-foreground"
                   >
                     {term
@@ -253,28 +258,30 @@ export function JenisSampahPage() {
                       {item.deskripsi ?? "-"}
                     </TableCell>
                     <TableCell>{item.satuan}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={isFetching || deleteBusy || busy}
-                          onClick={() => openEdit(item)}
-                          aria-label={`Edit ${item.nama_sampah}`}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={isFetching || deleteBusy || busy}
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={`Hapus ${item.nama_sampah}`}
-                        >
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    {canManage && (
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isFetching || deleteBusy || busy}
+                            onClick={() => openEdit(item)}
+                            aria-label={`Edit ${item.nama_sampah}`}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isFetching || deleteBusy || busy}
+                            onClick={() => setDeleteTarget(item)}
+                            aria-label={`Hapus ${item.nama_sampah}`}
+                          >
+                            <Trash2 className="size-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

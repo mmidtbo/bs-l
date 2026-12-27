@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePengepul } from "@/hooks/usePengepul";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,6 +46,8 @@ const EMPTY_FORM = {
 };
 
 export function PengepulPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === "admin" || user?.isSuperUser === true;
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState("");
   const [showDialog, setShowDialog] = React.useState(false);
@@ -148,10 +151,12 @@ export function PengepulPage() {
             Pembeli akhir sampah dari Bank Sampah Induk
           </p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus />
-          Tambah Pengepul
-        </Button>
+        {canManage && (
+          <Button onClick={openCreate}>
+            <Plus />
+            Tambah Pengepul
+          </Button>
+        )}
       </div>
 
       <Card className="mx-4 lg:mx-6">
@@ -206,14 +211,14 @@ export function PengepulPage() {
                 <TableHead>Kontak</TableHead>
                 <TableHead>Alamat</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
+                {canManage && <TableHead className="text-right">Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, rowIndex) => (
                   <TableRow key={`skeleton-${rowIndex}`}>
-                    {Array.from({ length: 5 }).map((__, cellIndex) => (
+                    {Array.from({ length: canManage ? 5 : 4 }).map((__, cellIndex) => (
                       <TableCell key={cellIndex}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -223,7 +228,7 @@ export function PengepulPage() {
               ) : records.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={5}
+                    colSpan={canManage ? 5 : 4}
                     className="h-24 text-center text-muted-foreground"
                   >
                     Data pengepul tidak ditemukan.
@@ -246,28 +251,30 @@ export function PengepulPage() {
                         {item.status === "aktif" ? "Aktif" : "Nonaktif"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={isFetching || remove.isPending}
-                          onClick={() => openEdit(item)}
-                          aria-label={`Edit ${item.nama}`}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={isFetching || remove.isPending}
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={`Hapus ${item.nama}`}
-                        >
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    {canManage && (
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isFetching || remove.isPending}
+                            onClick={() => openEdit(item)}
+                            aria-label={`Edit ${item.nama}`}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isFetching || remove.isPending}
+                            onClick={() => setDeleteTarget(item)}
+                            aria-label={`Hapus ${item.nama}`}
+                          >
+                            <Trash2 className="size-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

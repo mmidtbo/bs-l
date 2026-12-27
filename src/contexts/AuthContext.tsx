@@ -56,6 +56,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!response.data?.result) {
         return { error: "Tidak ada data dari server" };
       }
+      // Drop previous tenant data without clearing auth_user (avoids /me refetch loop).
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== "auth_user",
+      });
       queryClient.setQueryData(["auth_user"], toUser(response.data.result));
       return { error: null };
     },
@@ -71,9 +75,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { error: response.error };
     }
 
+    // Drop previous tenant data without clearing auth_user (avoids /me refetch loop).
+    queryClient.removeQueries({
+      predicate: (query) => query.queryKey[0] !== "auth_user",
+    });
     queryClient.setQueryData(["auth_user"], null);
-    // Clear every cached query so the previous user's data never leaks.
-    queryClient.clear();
     return { error: null };
   }, [queryClient]);
 

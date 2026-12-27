@@ -36,6 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useBankSampah } from "@/hooks/useBankSampah";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,6 +59,7 @@ const EMPTY_FORM = {
 };
 
 export function BankSampahPage() {
+  const { user } = useAuth();
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState("");
   const [tipeFilter, setTipeFilter] = React.useState<"all" | BankSampahTipe>(
@@ -80,6 +82,7 @@ export function BankSampahPage() {
     isLoading,
     isFetching,
     isError,
+    loadError,
     refetch,
     create,
     update,
@@ -163,6 +166,8 @@ export function BankSampahPage() {
   };
 
   const busy = create.isPending || update.isPending;
+  const canManage = user?.role === "admin" || user?.isSuperUser === true;
+  const colCount = canManage ? 7 : 6;
 
   return (
     <div className="space-y-6">
@@ -173,10 +178,12 @@ export function BankSampahPage() {
             Bank Sampah Unit (BSU) dan Bank Sampah Induk (BSI)
           </p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus />
-          Tambah Bank Sampah
-        </Button>
+        {canManage && (
+          <Button onClick={openCreate}>
+            <Plus />
+            Tambah Bank Sampah
+          </Button>
+        )}
       </div>
 
       <Card className="mx-4 lg:mx-6">
@@ -224,7 +231,8 @@ export function BankSampahPage() {
       {isError ? (
         <div className="mx-4 lg:mx-6 rounded-lg border border-destructive/40 bg-destructive/5 p-6 text-center">
           <p className="text-sm text-destructive">
-            Gagal memuat data bank sampah.
+            Gagal memuat data bank sampah
+            {loadError ? `: ${loadError}` : "."}
           </p>
           <Button
             variant="outline"
@@ -246,14 +254,14 @@ export function BankSampahPage() {
                 <TableHead>Kontak</TableHead>
                 <TableHead className="text-right">Saldo Kas</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
+                {canManage && <TableHead className="text-right">Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, rowIndex) => (
                   <TableRow key={`skeleton-${rowIndex}`}>
-                    {Array.from({ length: 7 }).map((__, cellIndex) => (
+                    {Array.from({ length: colCount }).map((__, cellIndex) => (
                       <TableCell key={cellIndex}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -263,7 +271,7 @@ export function BankSampahPage() {
               ) : records.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={7}
+                    colSpan={colCount}
                     className="h-24 text-center text-muted-foreground"
                   >
                     Data bank sampah tidak ditemukan.
@@ -296,168 +304,170 @@ export function BankSampahPage() {
                         {item.status === "aktif" ? "Aktif" : "Nonaktif"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={isFetching || remove.isPending}
-                          onClick={() => openEdit(item)}
-                          aria-label={`Edit ${item.nama}`}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={isFetching || remove.isPending}
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={`Hapus ${item.nama}`}
-                        >
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+                    {canManage && (
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isFetching || remove.isPending}
+                            onClick={() => openEdit(item)}
+                            aria-label={`Edit ${item.nama}`}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isFetching || remove.isPending}
+                            onClick={() => setDeleteTarget(item)}
+                            aria-label={`Hapus ${item.nama}`}
+                          >
+                            <Trash2 className="size-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
 
-      <div className="mx-4 lg:mx-6 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          Halaman {meta?.page ?? page} dari {Math.max(totalPages, 1)}
-        </p>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || isFetching}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            Sebelumnya
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || isFetching}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Berikutnya
-          </Button>
-        </div>
-      </div>
-
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>
-              {editTarget ? "Edit Bank Sampah" : "Tambah Bank Sampah"}
-            </DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="bs-nama">
-                Nama <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="bs-nama"
-                placeholder="contoh: BSU Dewi Srikandi"
-                value={form.nama}
-                onChange={(e) => setForm({ ...form, nama: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>
-                Tipe <span className="text-destructive">*</span>
-              </Label>
-              <Select
-                value={form.tipe}
-                onValueChange={(v) =>
-                  setForm({ ...form, tipe: v as BankSampahTipe })
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bsu">{TIPE_LABELS.bsu}</SelectItem>
-                  <SelectItem value="bsi">{TIPE_LABELS.bsi}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="bs-alamat">Alamat</Label>
-              <Input
-                id="bs-alamat"
-                placeholder="Alamat bank sampah (opsional)"
-                value={form.alamat}
-                onChange={(e) => setForm({ ...form, alamat: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="bs-kontak">Kontak</Label>
-              <Input
-                id="bs-kontak"
-                placeholder="contoh: 081234567890"
-                value={form.kontak}
-                onChange={(e) => setForm({ ...form, kontak: e.target.value })}
-              />
-            </div>
-            {formError && (
-              <p className="text-sm text-destructive">{formError}</p>
-            )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowDialog(false)}
-                disabled={busy}
-              >
-                Batal
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? "Menyimpan..." : "Simpan"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => {
-          if (!open && !remove.isPending) setDeleteTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogMedia>
-              <Trash2 className="size-5" />
-            </AlertDialogMedia>
-            <AlertDialogTitle>Konfirmasi Hapus</AlertDialogTitle>
-            <AlertDialogDescription>
-              Bank sampah <strong>{deleteTarget?.nama}</strong> akan dihapus
-              permanen. Lanjutkan?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>
-              Batal
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={remove.isPending}
+        <div className="mx-4 lg:mx-6 flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Halaman {meta?.page ?? page} dari {Math.max(totalPages, 1)}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || isFetching}
+              onClick={() => setPage((p) => p - 1)}
             >
-              {remove.isPending ? "Menghapus..." : "Ya, Hapus"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
-}
+              Sebelumnya
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages || isFetching}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Berikutnya
+            </Button>
+          </div>
+        </div>
+
+        <Dialog open={showDialog} onOpenChange={setShowDialog}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>
+                {editTarget ? "Edit Bank Sampah" : "Tambah Bank Sampah"}
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="bs-nama">
+                  Nama <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="bs-nama"
+                  placeholder="contoh: BSU Dewi Srikandi"
+                  value={form.nama}
+                  onChange={(e) => setForm({ ...form, nama: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>
+                  Tipe <span className="text-destructive">*</span>
+                </Label>
+                <Select
+                  value={form.tipe}
+                  onValueChange={(v) =>
+                    setForm({ ...form, tipe: v as BankSampahTipe })
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bsu">{TIPE_LABELS.bsu}</SelectItem>
+                    <SelectItem value="bsi">{TIPE_LABELS.bsi}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bs-alamat">Alamat</Label>
+                <Input
+                  id="bs-alamat"
+                  placeholder="Alamat bank sampah (opsional)"
+                  value={form.alamat}
+                  onChange={(e) => setForm({ ...form, alamat: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bs-kontak">Kontak</Label>
+                <Input
+                  id="bs-kontak"
+                  placeholder="contoh: 081234567890"
+                  value={form.kontak}
+                  onChange={(e) => setForm({ ...form, kontak: e.target.value })}
+                />
+              </div>
+              {formError && (
+                <p className="text-sm text-destructive">{formError}</p>
+              )}
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowDialog(false)}
+                  disabled={busy}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Menyimpan..." : "Simpan"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog
+          open={!!deleteTarget}
+          onOpenChange={(open) => {
+            if (!open && !remove.isPending) setDeleteTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogMedia>
+                <Trash2 className="size-5" />
+              </AlertDialogMedia>
+              <AlertDialogTitle>Konfirmasi Hapus</AlertDialogTitle>
+              <AlertDialogDescription>
+                Bank sampah <strong>{deleteTarget?.nama}</strong> akan dihapus
+                permanen. Lanjutkan?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={remove.isPending}>
+                Batal
+              </AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={remove.isPending}
+              >
+                {remove.isPending ? "Menghapus..." : "Ya, Hapus"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    );
+  }

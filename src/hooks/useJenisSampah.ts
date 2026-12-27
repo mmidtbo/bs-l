@@ -1,4 +1,4 @@
-import { apiSafe } from "@/lib/api/axios";
+import { apiSafe, ApiError } from "@/lib/api/axios";
 import {
   JENIS_SAMPAH,
   type CreateJenisSampahPayload,
@@ -123,11 +123,11 @@ export function useJenisSampahOptions() {
       const response = await apiSafe.get<MasterList<JenisSampah>>(
         `${JENIS_SAMPAH}?page=1&limit=100`,
       );
-      if (response.error) throw new Error(response.error);
-      return (response.data?.data ?? []).map(({ id, nama_sampah }) => ({
-        id,
-        nama_sampah,
-      }));
+      if (response.error)
+        throw new ApiError(response.error, response.status);
+      return (response.data?.data ?? []).map(
+        ({ id, nama_sampah, satuan }) => ({ id, nama_sampah, satuan }),
+      );
     },
     staleTime: 60 * 1000,
   });
@@ -136,6 +136,9 @@ export function useJenisSampahOptions() {
     options: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
+    loadError: query.error instanceof Error ? query.error.message : null,
+    loadStatus:
+      query.error instanceof ApiError ? query.error.status : undefined,
     refetch: query.refetch,
   };
 }

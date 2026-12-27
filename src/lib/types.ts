@@ -25,6 +25,9 @@ export const JENIS_SAMPAH = `${URL}/master/jenis-sampah`;
 export const BANK_SAMPAH = `${URL}/master/bank-sampah`;
 export const PENGEPUL = `${URL}/master/pengepul`;
 export const WARGA = `${URL}/master/warga`;
+export const PENIMBANGAN = `${URL}/penimbangan`;
+export const PENJUALAN_INDUK = `${URL}/penjualan-induk`;
+export const PENJUALAN_PENGEPUL = `${URL}/penjualan-pengepul`;
 
 export type SignOutResponse = {
   result: {
@@ -91,6 +94,7 @@ export interface HargaSampahBSU {
 }
 
 export interface HargaSampahPengepul {
+  id_jenis_sampah: string;
   harga_pengepul_id: string;
   nama_sampah: string;
   satuan: string;
@@ -221,7 +225,183 @@ export type RegisterPetugasPayload = {
   nama_lengkap: string;
   role: PetugasRole;
   isSuperUser?: boolean;
+  id_bank_sampah?: string | null;
 };
+
+export type CatatPenimbanganItem = {
+  id_jenis_sampah: string;
+  kg: number;
+};
+
+export type CatatPenimbanganPayload = {
+  id_warga: string;
+  id_bank_sampah: string;
+  items: CatatPenimbanganItem[];
+};
+
+export interface CatatPenimbanganResult {
+  penimbangan: {
+    id: string;
+    tanggal: string;
+    total_harga: string | number;
+    transaksiId: string | null;
+  };
+  detail: { count: number };
+  transaksi: {
+    id: string;
+    tanggal: string;
+    nilai: string | number;
+  };
+  bank_sampah: BankSampah;
+}
+
+export type CatatPenimbanganResponse = {
+  result: CatatPenimbanganResult;
+};
+
+export interface PenimbanganRiwayatItem {
+  id: string;
+  tanggal: string;
+  total_berat: number;
+  total_harga: number;
+  transaksi_id: string | null;
+  id_penjualan_ke_induk: string | null;
+  warga: { id: string; nama_lengkap: string | null; kontak: string | null };
+  bank_sampah: { id: string; nama: string };
+  petugas: { id: string; nama_lengkap: string };
+  details: {
+    id_jenis_sampah: string;
+    nama_sampah: string;
+    satuan: string;
+    berat_kg: number;
+    harga: number;
+    subtotal: number;
+  }[];
+}
+
+export interface PenimbanganSummary {
+  jumlah_setoran: number;
+  total_nominal: number;
+  total_berat: number;
+}
+
+export interface PenimbanganRiwayatResponse
+  extends MasterList<PenimbanganRiwayatItem> {
+  summary?: PenimbanganSummary;
+}
+
+export type StatusBayar = "belum" | "lunas";
+export type StatusSetor = "belum" | "sudah";
+
+export type CatatPenjualanIndukPayload = {
+  id_bank_sampah: string;
+  id_bank_sampah_bsi?: string;
+  penimbangan_ids: string[];
+  items: CatatPenimbanganItem[];
+};
+
+export interface PenjualanIndukDetail {
+  id: string;
+  id_jenis_sampah: string;
+  berat_kg: string | number;
+  harga_satuan: string | number;
+  subtotal: string | number;
+}
+
+export interface PenjualanIndukResult {
+  id: string;
+  tanggal_serah: string;
+  total_berat: string | number;
+  total_uang: string | number;
+  status_bayar: StatusBayar;
+  tanggal_bayar: string | null;
+  transaksiId: string | null;
+  id_petugas: string;
+  details: PenjualanIndukDetail[];
+}
+
+export interface PenjualanIndukRiwayatItem {
+  id: string;
+  tanggal_serah: string;
+  total_berat: number;
+  total_uang: number;
+  status_bayar: StatusBayar;
+  tanggal_bayar: string | null;
+  transaksi_id: string | null;
+  bank_sampah: { id: string; nama: string };
+  petugas: { id: string; nama_lengkap: string };
+  details: {
+    id_jenis_sampah: string;
+    nama_sampah: string;
+    satuan: string;
+    berat_kg: number;
+    harga_satuan: number;
+    subtotal: number;
+  }[];
+}
+
+export type CatatPenjualanPengepulPayload = {
+  id_bank_sampah: string;
+  id_pengepul: string;
+  penjualan_ke_induk_ids: string[];
+};
+
+export interface AntreanIndukBsiItem {
+  id: string;
+  tanggal_serah: string;
+  total_berat: number;
+  total_uang: number;
+  bank_sampah: { id: string; nama: string };
+  petugas: { id: string; nama_lengkap: string };
+  details: {
+    id_jenis_sampah: string;
+    nama_sampah: string;
+    satuan: string;
+    berat_kg: number;
+    harga_satuan: number;
+    subtotal: number;
+  }[];
+}
+
+export interface PenjualanPengepulDetail {
+  id_jenis_sampah: string;
+  nama_sampah: string;
+  satuan: string;
+  berat_kg: number;
+  harga_satuan: number;
+  subtotal: number;
+}
+
+export interface PenjualanPengepulResult {
+  id: string;
+  tanggal_jual: string;
+  total_berat: string | number;
+  total_pendapatan: string | number;
+  modal?: number;
+  margin?: number;
+  transaksiId: string | null;
+  id_bank_sampah: string;
+  id_pengepul: string;
+  id_petugas: string;
+  details: {
+    id_jenis_sampah: string;
+    berat_kg: string | number;
+    harga_satuan: string | number;
+    subtotal: string | number;
+  }[];
+}
+
+export interface PenjualanPengepulRiwayatItem {
+  id: string;
+  tanggal_jual: string;
+  total_berat: number;
+  total_pendapatan: number;
+  transaksi_id: string | null;
+  bank_sampah: { id: string; nama: string };
+  pengepul: { id: string; nama: string };
+  petugas: { id: string; nama_lengkap: string };
+  details: PenjualanPengepulDetail[];
+}
 
 export function formatRupiah(amount: number | null | undefined): string {
   const value = Number(amount);

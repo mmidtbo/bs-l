@@ -1,4 +1,4 @@
-import { apiSafe } from "@/lib/api/axios";
+import { apiSafe, ApiError } from "@/lib/api/axios";
 import {
   JENIS_SAMPAH,
   type CreateHargaBSIPayload,
@@ -28,12 +28,14 @@ export function useHargaSampah({
   search,
   tipe,
   idRef,
+  allowFetch = true,
 }: {
   page: number;
   pageSize: number;
   search?: string;
   tipe?: HargaTipe;
   idRef?: string;
+  allowFetch?: boolean;
 }) {
   const queryClient = useQueryClient();
   const term = search?.trim() ?? "";
@@ -49,8 +51,8 @@ export function useHargaSampah({
       idRef ?? "",
     ],
     // Per-bank lists require their owner id, so nothing is fetched before
-    // the user picks a bank.
-    enabled: !!tipe && !!idRef,
+    // the user picks an allowed bank.
+    enabled: !!tipe && !!idRef && allowFetch,
     queryFn: async (): Promise<MasterList<HargaSampahRow>> => {
       const level = tipe as HargaTipe;
       const params = new URLSearchParams({
@@ -66,7 +68,8 @@ export function useHargaSampah({
       const response = await apiSafe.get<MasterList<HargaSampahRow>>(
         `${JENIS_SAMPAH}/${ENDPOINT[level]}?${params}`,
       );
-      if (response.error) throw new Error(response.error);
+      if (response.error)
+        throw new ApiError(response.error, response.status);
       return response.data ?? EMPTY;
     },
   });
@@ -173,6 +176,9 @@ export function useHargaSampah({
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isError: query.isError,
+    loadError: query.error instanceof Error ? query.error.message : null,
+    loadStatus:
+      query.error instanceof ApiError ? query.error.status : undefined,
     refetch: query.refetch,
     createHarga,
     updateHarga,
@@ -185,13 +191,15 @@ export function useHargaSampah({
 export function usePricedJenisOptions({
   tipe,
   idRef,
+  allowFetch = true,
 }: {
   tipe?: HargaTipe;
   idRef?: string;
+  allowFetch?: boolean;
 }) {
   const query = useQuery({
     queryKey: ["jenis-sampah", "priced", tipe ?? "", idRef ?? ""],
-    enabled: !!tipe && !!idRef,
+    enabled: !!tipe && !!idRef && allowFetch,
     queryFn: async (): Promise<string[]> => {
       const level = tipe as HargaTipe;
       const params = new URLSearchParams({ page: "1", limit: "100" });
@@ -200,7 +208,8 @@ export function usePricedJenisOptions({
       const response = await apiSafe.get<MasterList<HargaSampahRow>>(
         `${JENIS_SAMPAH}/${ENDPOINT[level]}?${params}`,
       );
-      if (response.error) throw new Error(response.error);
+      if (response.error)
+        throw new ApiError(response.error, response.status);
       return (response.data?.data ?? []).map((item) => item.nama_sampah);
     },
     staleTime: 60 * 1000,
@@ -210,6 +219,9 @@ export function usePricedJenisOptions({
     pricedNames: new Set(query.data ?? []),
     isLoading: query.isLoading,
     isError: query.isError,
+    loadError: query.error instanceof Error ? query.error.message : null,
+    loadStatus:
+      query.error instanceof ApiError ? query.error.status : undefined,
     refetch: query.refetch,
   };
 }

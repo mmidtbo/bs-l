@@ -74,7 +74,12 @@ export function WargaPage() {
     search: debouncedSearch,
     idBankSampah: unitFilter === "all" ? undefined : unitFilter,
   });
-  const { options, isError: optionsError } = useBankSampahOptions();
+  const { options: bankOptions, isError: optionsError } = useBankSampahOptions();
+  // Warga only belong to a BSU, even when the directory also lists BSI units.
+  const options = React.useMemo(
+    () => bankOptions.filter((option) => option.tipe === "bsu"),
+    [bankOptions],
+  );
 
   // Falling off the last page after a delete would show an empty table.
   React.useEffect(() => {

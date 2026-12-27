@@ -5,7 +5,17 @@ import { queryClient } from "../queryClient";
 
 export type ApiResult<T> =
   | { data: T; error: null }
-  | { data: null; error: string };
+  | { data: null; error: string; status?: number };
+
+export class ApiError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 const api = axios.create({
   timeout: 10000,
@@ -20,14 +30,23 @@ const refreshApi = axios.create({
   withCredentials: true,
 });
 
-// Refresh must not trigger itself when a 401 comes from login or refresh.
+// Refresh must not trigger itself when a 401 comes from auth/refresh endpoints.
 function isAuthEndpoint(url: string | undefined): boolean {
   if (!url) return false;
-  return url.includes("/auth/login") || url.includes("/api/token");
+  return (
+    url.includes("/auth/login") ||
+    url.includes("/auth/logout") ||
+    url.includes("/api/token")
+  );
 }
 
 function extractErrorMessage(error: any): string {
   const data = error.response?.data;
+  if (data?.message) {
+    return Array.isArray(data.message)
+      ? data.message.filter(Boolean).join(", ")
+      : String(data.message);
+  }
   if (data?.errors) {
     return Array.isArray(data.errors)
       ? data.errors
@@ -57,8 +76,15 @@ api.interceptors.response.use(
         await refreshApi.post(REFRESH);
         return api(originalRequest);
       } catch {
+        // Drop tenant data but keep auth_user stable to avoid a /me refetch loop.
+        const hadUser = queryClient.getQueryData(["auth_user"]) != null;
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey[0] !== "auth_user",
+        });
         queryClient.setQueryData(["auth_user"], null);
-        toast.error("Sesi Anda telah berakhir. Silakan login kembali.");
+        if (hadUser) {
+          toast.error("Sesi Anda telah berakhir. Silakan login kembali.");
+        }
         if (window.location.pathname !== "/login") {
           window.location.assign("/login");
         }
@@ -66,7 +92,9 @@ api.interceptors.response.use(
       }
     }
 
-    return Promise.reject(new Error(extractErrorMessage(error)));
+    return Promise.reject(
+      new ApiError(extractErrorMessage(error), error.response?.status),
+    );
   },
 );
 
@@ -87,7 +115,8 @@ export async function safeRequest<T>(
   } catch (err: any) {
     return {
       data: null,
-      error: err.message || "Unknown error",
+      error: err instanceof Error ? err.message : "Unknown error",
+      status: typeof err?.status === "number" ? err.status : undefined,
     };
   }
 }
