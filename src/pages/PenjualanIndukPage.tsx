@@ -412,7 +412,18 @@ export function PenjualanIndukPage() {
     navigate(`/history?${params}`);
   };
 
-  const handlePrintStruk = () => window.print();
+  const handlePrintStruk = () => {
+    const target = "struk-penjualan-induk";
+    document.body.dataset.printTarget = target;
+    const cleanup = () => {
+      if (document.body.dataset.printTarget === target) {
+        delete document.body.dataset.printTarget;
+      }
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  };
 
   const handleRetryData = () => {
     refetchBank();

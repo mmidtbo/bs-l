@@ -849,7 +849,18 @@ export function PenjualanPengepulPage() {
           <DialogFooter className="print:hidden flex-wrap gap-2 sm:justify-end">
             <Button
               variant="outline"
-              onClick={() => window.print()}
+              onClick={() => {
+                const target = "struk-penjualan-pengepul";
+                document.body.dataset.printTarget = target;
+                const cleanup = () => {
+                  if (document.body.dataset.printTarget === target) {
+                    delete document.body.dataset.printTarget;
+                  }
+                  window.removeEventListener("afterprint", cleanup);
+                };
+                window.addEventListener("afterprint", cleanup);
+                window.print();
+              }}
               className="flex-1 sm:flex-none"
             >
               <Printer className="size-4" />

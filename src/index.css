@@ -195,28 +195,93 @@
   }
 }
 
+/* =========================================
+   PRINT CONFIGURATION
+========================================= */
+
+@page {
+  size: 58mm 90mm;
+  margin: 0;
+}
+
 @media print {
-  body * {
-    visibility: hidden;
+  html,
+  body {
+    width: 58mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: white !important;
   }
-  #struk-penimbangan,
-  #struk-penimbangan *,
-  #struk-penjualan-induk,
-  #struk-penjualan-induk *,
-  #struk-penjualan-pengepul,
-  #struk-penjualan-pengepul * {
-    visibility: visible;
-    color: #000 !important;
-    background: transparent !important;
+
+  /* Sembunyikan seluruh halaman (hapus layout agar tidak jadi halaman kosong) */
+  #root {
+    display: none !important;
   }
+
+  /* Reset wrapper dialog Radix agar tidak memotong struk */
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-close"] {
+    display: none !important;
+  }
+
+  [data-slot="dialog-content"] {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    width: 58mm !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: white !important;
+    translate: none !important;
+    scale: none !important;
+    animation: none !important;
+  }
+
+  /* Sembunyikan semua struk secara default, tampilkan hanya target */
   #struk-penimbangan,
   #struk-penjualan-induk,
   #struk-penjualan-pengepul {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 58mm;
-    padding: 3mm;
+    display: none !important;
+  }
+
+  body[data-print-target="struk-penimbangan"] #struk-penimbangan,
+  body[data-print-target="struk-penjualan-induk"] #struk-penjualan-induk,
+  body[data-print-target="struk-penjualan-pengepul"] #struk-penjualan-pengepul {
+    display: block !important;
+    width: 58mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 3mm !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    background: white !important;
+    color: black !important;
     font-size: 10px;
+  }
+
+  /* Pastikan seluruh isi struk terpilih tercetak hitam di atas putih */
+  body[data-print-target="struk-penimbangan"] #struk-penimbangan *,
+  body[data-print-target="struk-penjualan-induk"] #struk-penjualan-induk *,
+  body[data-print-target="struk-penjualan-pengepul"]
+    #struk-penjualan-pengepul
+    * {
+    visibility: visible !important;
+    color: black !important;
+    background-color: transparent !important;
   }
 }

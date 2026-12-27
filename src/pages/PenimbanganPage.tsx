@@ -368,7 +368,18 @@ export function PenimbanganPage() {
     setShowRiwayat(false);
   };
 
-  const handlePrintStruk = () => window.print();
+  const handlePrintStruk = () => {
+    const target = "struk-penimbangan";
+    document.body.dataset.printTarget = target;
+    const cleanup = () => {
+      if (document.body.dataset.printTarget === target) {
+        delete document.body.dataset.printTarget;
+      }
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  };
 
   const handleRetryData = () => {
     refetchBank();
