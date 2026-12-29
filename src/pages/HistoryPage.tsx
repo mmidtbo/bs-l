@@ -256,7 +256,7 @@ export function HistoryPage() {
   };
 
   return (
-    <div className="space-y-6 mx-4 lg:mx-6">
+    <div className="space-y-6 mx-4 lg:mx-6 min-w-0">
       <div className="flex items-center gap-3">
         <History className="size-6 text-primary" />
         <div>
@@ -276,15 +276,19 @@ export function HistoryPage() {
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={handleTabChange}>
-        <TabsList>
-          <TabsTrigger value="warga-bsu">
+      <Tabs
+        value={tab}
+        onValueChange={handleTabChange}
+        className="w-full min-w-0"
+      >
+        <TabsList className="w-full max-w-full justify-start overflow-x-auto flex-nowrap">
+          <TabsTrigger value="warga-bsu" className="shrink-0">
             Setoran Warga ke BSU ({wargaTotal})
           </TabsTrigger>
-          <TabsTrigger value="bsu-bsi">
+          <TabsTrigger value="bsu-bsi" className="shrink-0">
             Setoran BSU ke BSI ({indukTotal})
           </TabsTrigger>
-          <TabsTrigger value="bsi-pengepul">
+          <TabsTrigger value="bsi-pengepul" className="shrink-0">
             {pengepulError ? (
               <span>
                 Jual BSI ke Pengepul (

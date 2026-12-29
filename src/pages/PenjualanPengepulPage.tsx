@@ -711,7 +711,7 @@ export function PenjualanPengepulPage() {
                   <span className="text-muted-foreground">
                     Status Pembayaran
                   </span>
-                  <Badge variant="default">Lunas (otomatis)</Badge>
+                  <Badge variant="default">Lunas</Badge>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Modal Setor BSI</span>

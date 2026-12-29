@@ -788,7 +788,7 @@ export function PenjualanIndukPage() {
               <div className="space-y-2 border-t pt-3 text-sm">
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Status Bayar</span>
-                  <Badge variant="default">Lunas (otomatis)</Badge>
+                  <Badge variant="default">Lunas</Badge>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">
