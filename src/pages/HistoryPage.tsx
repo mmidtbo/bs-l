@@ -27,7 +27,7 @@ import { usePengepul } from "@/hooks/usePengepul";
 import { usePenimbanganRiwayat } from "@/hooks/usePenimbangan";
 import { usePenjualanIndukRiwayat } from "@/hooks/usePenjualanInduk";
 import { usePenjualanPengepulRiwayat } from "@/hooks/usePenjualanPengepul";
-import { formatRupiah, type StatusBayar, type StatusSetor } from "@/lib/types";
+import { formatRupiah, type StatusSetor } from "@/lib/types";
 import {
   ChevronDown,
   ChevronLeft,
@@ -75,9 +75,6 @@ export function HistoryPage() {
     "belum",
   );
   const [indukBsuId, setIndukBsuId] = React.useState(ALL_BSU);
-  const [indukStatus, setIndukStatus] = React.useState<"all" | StatusBayar>(
-    "all",
-  );
   const [wargaSearch, setWargaSearch] = React.useState("");
   const [indukSearch, setIndukSearch] = React.useState("");
   const isBsiPetugas = user?.role === "petugas_bsi";
@@ -134,7 +131,7 @@ export function HistoryPage() {
   React.useEffect(() => {
     setIndukPage(1);
     setExpandedIndukId(null);
-  }, [indukBsuId, indukStatus, debouncedIndukSearch]);
+  }, [indukBsuId, debouncedIndukSearch]);
 
   React.useEffect(() => {
     setPengepulPage(1);
@@ -167,7 +164,6 @@ export function HistoryPage() {
     refetch: refetchInduk,
   } = usePenjualanIndukRiwayat({
     idBankSampah: indukBsuId === ALL_BSU ? undefined : indukBsuId,
-    statusBayar: indukStatus === "all" ? undefined : indukStatus,
     page: indukPage,
     pageSize: PAGE_SIZE,
     search: debouncedIndukSearch,
@@ -233,10 +229,6 @@ export function HistoryPage() {
     setIndukBsuId(id);
     setHighlightIndukId(null);
   };
-  const handleSelectIndukStatus = (value: "all" | StatusBayar) => {
-    setIndukStatus(value);
-    setHighlightIndukId(null);
-  };
   const handleChangeIndukSearch = (value: string) => {
     setIndukSearch(value);
     setHighlightIndukId(null);
@@ -256,7 +248,6 @@ export function HistoryPage() {
   // Linking a sent deposit to its BSI setoran lets petugas verify the exact handoff.
   const handleLihatSetoranBsi = (idBankSampah: string, idPenjualan: string) => {
     setIndukBsuId(idBankSampah);
-    setIndukStatus("all");
     setIndukSearch("");
     setIndukPage(1);
     setExpandedIndukId(idPenjualan);
@@ -593,22 +584,6 @@ export function HistoryPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1.5 w-full lg:max-w-40">
-                  <Label htmlFor="history-induk-status">Status Bayar</Label>
-                  <Select
-                    value={indukStatus}
-                    onValueChange={handleSelectIndukStatus}
-                  >
-                    <SelectTrigger id="history-induk-status" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Semua Status</SelectItem>
-                      <SelectItem value="belum">Tempo</SelectItem>
-                      <SelectItem value="lunas">Lunas</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
                 <div className="relative w-full lg:max-w-sm">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                   <Input
@@ -706,17 +681,7 @@ export function HistoryPage() {
                               {formatRupiah(item.total_uang)}
                             </TableCell>
                             <TableCell>
-                              <Badge
-                                variant={
-                                  item.status_bayar === "lunas"
-                                    ? "default"
-                                    : "secondary"
-                                }
-                              >
-                                {item.status_bayar === "lunas"
-                                  ? "Lunas"
-                                  : "Tempo"}
-                              </Badge>
+                              <Badge variant="default">Lunas</Badge>
                             </TableCell>
                             <TableCell className="text-right">
                               <Button

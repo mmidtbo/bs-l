@@ -40,7 +40,6 @@ import {
   formatRupiah,
   type PenjualanIndukRiwayatItem,
   type PenimbanganRiwayatItem,
-  type StatusBayar,
 } from "@/lib/types";
 import {
   ChevronLeft,
@@ -73,7 +72,6 @@ type Receipt = {
   bsuNama: string;
   bsiNama: string;
   petugasNama: string;
-  statusBayar: StatusBayar;
   totalBerat: number;
   modal?: number;
   totalUang: number;
@@ -128,7 +126,6 @@ function receiptFromRiwayat(
     bsuNama: item.bank_sampah.nama,
     bsiNama,
     petugasNama: item.petugas.nama_lengkap,
-    statusBayar: item.status_bayar,
     totalBerat: item.total_berat,
     totalUang: item.total_uang,
     details: item.details.map((detail) => ({
@@ -159,9 +156,6 @@ export function PenjualanIndukPage() {
   const [receipt, setReceipt] = React.useState<Receipt | null>(null);
   const [showRiwayat, setShowRiwayat] = React.useState(false);
   const [riwayatSearch, setRiwayatSearch] = React.useState("");
-  const [riwayatStatus, setRiwayatStatus] = React.useState<"all" | StatusBayar>(
-    "all",
-  );
   const [riwayatPage, setRiwayatPage] = React.useState(1);
   const debouncedRiwayatSearch = useDebouncedValue(riwayatSearch);
 
@@ -197,7 +191,6 @@ export function PenjualanIndukPage() {
     page: riwayatPage,
     pageSize: RIWAYAT_PAGE_SIZE,
     search: debouncedRiwayatSearch,
-    statusBayar: riwayatStatus === "all" ? undefined : riwayatStatus,
   });
   const catat = useCatatPenjualanInduk();
 
@@ -231,7 +224,7 @@ export function PenjualanIndukPage() {
 
   React.useEffect(() => {
     setRiwayatPage(1);
-  }, [debouncedRiwayatSearch, riwayatStatus]);
+  }, [debouncedRiwayatSearch]);
 
   // Falling off the last page after filtering would show an empty history.
   React.useEffect(() => {
@@ -380,7 +373,6 @@ export function PenjualanIndukPage() {
             bsuNama: selectedBsu?.nama ?? "",
             bsiNama: selectedBsi?.nama ?? "",
             petugasNama: user?.nama_lengkap ?? "",
-            statusBayar: result.status_bayar,
             totalBerat: Number(result.total_berat),
             modal,
             totalUang: Number(result.total_uang),
@@ -897,9 +889,7 @@ export function PenjualanIndukPage() {
                 <span className="shrink-0 text-muted-foreground">
                   Status Bayar
                 </span>
-                <span className="text-right font-medium">
-                  {receipt?.statusBayar === "lunas" ? "Lunas" : "Tempo"}
-                </span>
+                <span className="text-right font-medium">Lunas</span>
               </div>
             </div>
             <div className="space-y-1.5 border-y border-dashed py-3 text-xs">
@@ -972,22 +962,7 @@ export function PenjualanIndukPage() {
                 className="pl-9"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <Select
-                value={riwayatStatus}
-                onValueChange={(value) =>
-                  setRiwayatStatus(value as "all" | StatusBayar)
-                }
-              >
-                <SelectTrigger className="w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua Status</SelectItem>
-                  <SelectItem value="belum">Tempo</SelectItem>
-                  <SelectItem value="lunas">Lunas</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex items-center justify-end">
               <span className="text-xs text-muted-foreground whitespace-nowrap">
                 {riwayatTotal} setoran
               </span>
@@ -1034,15 +1009,7 @@ export function PenjualanIndukPage() {
                           {formatRupiah(item.total_uang)}
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            variant={
-                              item.status_bayar === "lunas"
-                                ? "default"
-                                : "secondary"
-                            }
-                          >
-                            {item.status_bayar === "lunas" ? "Lunas" : "Tempo"}
-                          </Badge>
+                          <Badge variant="default">Lunas</Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <Button
