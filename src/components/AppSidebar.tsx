@@ -48,14 +48,14 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "Transaksi Sampah",
     items: [
-      { title: "Setor Warga → BSU", url: "/penimbangan", icon: Scale },
+      { title: "Setor Warga ke BSU", url: "/penimbangan", icon: Scale },
       {
-        title: "Setor BSU → BSI",
+        title: "Setor BSU ke BSI",
         url: "/penjualan-induk",
         icon: Truck,
       },
       {
-        title: "Jual BSI → Pengepul",
+        title: "Jual BSI ke Pengepul",
         url: "/penjualan-pengepul",
         icon: TruckIcon,
       },

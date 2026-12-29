@@ -273,8 +273,8 @@ export function HistoryPage() {
             Riwayat Transaksi
           </h1>
           <p className="text-muted-foreground">
-            Lacak setoran warga → BSU, penyerahan BSU → BSI, dan penjualan BSI →
-            pengepul sebagai acuan transaksi berikutnya
+            Pantau seluruh riwayat setoran warga ke BSU, penyerahan BSU ke BSI,
+            dan penjualan BSI ke pengepul.
           </p>
         </div>
       </div>
@@ -288,19 +288,19 @@ export function HistoryPage() {
       <Tabs value={tab} onValueChange={handleTabChange}>
         <TabsList>
           <TabsTrigger value="warga-bsu">
-            Setoran Warga → BSU ({wargaTotal})
+            Setoran Warga ke BSU ({wargaTotal})
           </TabsTrigger>
           <TabsTrigger value="bsu-bsi">
-            Setoran BSU → BSI ({indukTotal})
+            Setoran BSU ke BSI ({indukTotal})
           </TabsTrigger>
           <TabsTrigger value="bsi-pengepul">
             {pengepulError ? (
               <span>
-                Jual BSI → Pengepul (<span className="text-destructive">!</span>
-                )
+                Jual BSI ke Pengepul (
+                <span className="text-destructive">!</span>)
               </span>
             ) : (
-              `Jual BSI → Pengepul (${pengepulTotal})`
+              `Jual BSI ke Pengepul (${pengepulTotal})`
             )}
           </TabsTrigger>
         </TabsList>
@@ -368,10 +368,9 @@ export function HistoryPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Default <strong>Belum Disetor</strong> menunjukkan antrean yang
-                bisa dikirim ke BSI. Klik baris untuk melihat berat per jenis,
-                atau klik badge <strong>Sudah Disetor</strong> untuk membuka
-                setoran BSI-nya.
+                Menampilkan setoran berstatus Belum Disetor secara bawaan. Klik
+                baris untuk melihat rincian berat per jenis sampah, atau klik
+                status Sudah Disetor untuk membuka detail penyerahan ke BSI.
               </p>
             </CardContent>
           </Card>
@@ -631,7 +630,7 @@ export function HistoryPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Setoran BSU → BSI dicatat <strong>lunas otomatis</strong>. Saat
+                Setoran BSU ke BSI dicatat <strong>lunas otomatis</strong>. Saat
                 disimpan, backend langsung mencatat transaksi{" "}
                 <code>pembayaran_induk</code> (margin BSU) dan menambah saldo
                 kas BSU.

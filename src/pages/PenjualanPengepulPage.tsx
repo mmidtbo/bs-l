@@ -405,8 +405,7 @@ export function PenjualanPengepulPage() {
             Jual BSI ke Pengepul
           </h1>
           <p className="text-muted-foreground">
-            Pilih setoran BSU → BSI untuk dijual ke pengepul; selisih harga
-            masuk kas BSI
+            Catat penjualan sampah dari Bank Sampah Induk ke pengepul.
           </p>
         </div>
         <Button variant="outline" onClick={() => setShowRiwayat(true)}>
@@ -503,13 +502,14 @@ export function PenjualanPengepulPage() {
         <div className="min-w-0 space-y-3">
           {!effectiveBsiId || !selectedPengepulId ? (
             <div className="rounded-lg border p-12 text-center text-sm text-muted-foreground">
-              Pilih BSI dan pengepul untuk melihat setoran yang bisa dijual.
+              Pilih BSI penjual dan pengepul untuk melihat daftar setoran yang
+              tersedia.
             </div>
           ) : (
             <>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <h2 className="font-semibold">
-                  Setoran BSU → BSI Belum Dijual
+                  Setoran BSU ke BSI Belum Dijual
                 </h2>
                 <div className="relative w-full sm:w-72">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -588,7 +588,7 @@ export function PenjualanPengepulPage() {
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   {antreanError
                     ? "Gagal memuat daftar setoran."
-                    : "Belum ada setoran BSU → BSI yang siap dijual ke pengepul."}
+                    : "Belum ada setoran BSU ke BSI yang siap dijual ke pengepul."}
                 </p>
               )}
             </>
@@ -626,7 +626,7 @@ export function PenjualanPengepulPage() {
               <div className="space-y-3 border-t pt-3">
                 {selectedRecords.length === 0 ? (
                   <p className="py-6 text-center text-sm text-muted-foreground">
-                    Centang setoran BSU → BSI untuk menyusun penjualan.
+                    Centang setoran BSU ke BSI untuk menyusun penjualan.
                   </p>
                 ) : (
                   <>

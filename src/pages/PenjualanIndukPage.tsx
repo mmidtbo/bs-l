@@ -145,6 +145,11 @@ function receiptFromRiwayat(
 export function PenjualanIndukPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  // A petugas tied to one BSU may only setor on behalf of its own unit.
+  const lockedBsuId =
+    user?.role === "petugas_bsu" && user.id_bank_sampah
+      ? user.id_bank_sampah
+      : "";
   const [selectedBsuId, setSelectedBsuId] = React.useState("");
   const [selectedBsiId, setSelectedBsiId] = React.useState("");
   const [antreanSearch, setAntreanSearch] = React.useState("");
@@ -188,6 +193,7 @@ export function PenjualanIndukPage() {
     isError: riwayatError,
     refetch: refetchRiwayat,
   } = usePenjualanIndukRiwayat({
+    idBankSampah: lockedBsuId || undefined,
     page: riwayatPage,
     pageSize: RIWAYAT_PAGE_SIZE,
     search: debouncedRiwayatSearch,
@@ -205,6 +211,10 @@ export function PenjualanIndukPage() {
   );
   const selectedBsu = bsuOptions.find((option) => option.id === selectedBsuId);
   const selectedBsi = bsiOptions.find((option) => option.id === selectedBsiId);
+
+  React.useEffect(() => {
+    if (lockedBsuId) setSelectedBsuId(lockedBsuId);
+  }, [lockedBsuId]);
 
   // A single BSI unit is selected automatically so petugas only pick the sender.
   React.useEffect(() => {
@@ -442,7 +452,7 @@ export function PenjualanIndukPage() {
             Setor BSU ke BSI
           </h1>
           <p className="text-muted-foreground">
-            Catat penyerahan tumpukan sampah dari BSU ke Bank Sampah Induk
+            Catat penyerahan terkumpul sampah dari BSU ke Bank Sampah Induk
           </p>
         </div>
         <Button variant="outline" onClick={() => setShowRiwayat(true)}>
@@ -469,7 +479,9 @@ export function PenjualanIndukPage() {
             <Select
               value={selectedBsuId}
               onValueChange={handleSelectBsu}
-              disabled={bankLoading || bsuOptions.length === 0}
+              disabled={
+                !!lockedBsuId || bankLoading || bsuOptions.length === 0
+              }
             >
               <SelectTrigger id="setoran-bsu" className="w-full">
                 <SelectValue placeholder="Pilih BSU pengirim" />
@@ -484,6 +496,9 @@ export function PenjualanIndukPage() {
             </Select>
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
+                {lockedBsuId
+                  ? "Terkunci ke BSU akun petugas ini. "
+                  : ""}
                 Saldo Kas BSU:{" "}
                 {formatRupiah(Number(selectedBsu?.saldo_kas ?? 0))}
               </p>
@@ -495,7 +510,7 @@ export function PenjualanIndukPage() {
                 disabled={!selectedBsuId}
                 onClick={handleLihatRiwayatWarga}
               >
-                Lihat Setoran Warga →
+                Lihat Setoran Warga
               </Button>
             </div>
           </div>
