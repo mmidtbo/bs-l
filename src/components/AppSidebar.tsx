@@ -28,36 +28,64 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "Data Master",
     items: [
-      { title: "Jenis Sampah", url: "/jenis-sampah", icon: Recycle },
-      { title: "Harga Sampah", url: "/harga-sampah", icon: Coins },
+      {
+        title: "Jenis Sampah",
+        url: "/jenis-sampah",
+        icon: Recycle,
+        roles: ["admin", "petugas_bsu", "petugas_bsi"],
+      },
+      {
+        title: "Harga Sampah",
+        url: "/harga-sampah",
+        icon: Coins,
+        roles: ["admin", "petugas_bsu", "petugas_bsi"],
+      },
       {
         title: "Bank Sampah",
         url: "/bank-sampah",
         icon: Warehouse,
+        roles: ["admin", "petugas_bsu", "petugas_bsi"],
       },
-      { title: "Warga", url: "/warga", icon: Users },
-      { title: "Pengepul", url: "/pengepul", icon: TruckIcon },
+      {
+        title: "Warga",
+        url: "/warga",
+        icon: Users,
+        roles: ["admin", "petugas_bsu"],
+      },
+      {
+        title: "Pengepul",
+        url: "/pengepul",
+        icon: TruckIcon,
+        roles: ["admin", "petugas_bsi"],
+      },
       {
         title: "Petugas",
         url: "/petugas",
         icon: UserPlus,
-        adminOnly: true,
+        roles: ["admin"],
       },
     ],
   },
   {
     label: "Transaksi Sampah",
     items: [
-      { title: "Setor Warga ke BSU", url: "/penimbangan", icon: Scale },
+      {
+        title: "Setor Warga ke BSU",
+        url: "/penimbangan",
+        icon: Scale,
+        roles: ["admin", "petugas_bsu"],
+      },
       {
         title: "Setor BSU ke BSI",
         url: "/penjualan-induk",
         icon: Truck,
+        roles: ["admin", "petugas_bsu"],
       },
       {
         title: "Jual BSI ke Pengepul",
         url: "/penjualan-pengepul",
         icon: TruckIcon,
+        roles: ["admin", "petugas_bsi"],
       },
     ],
   },
@@ -68,11 +96,13 @@ const groups: { label: string; items: NavItem[] }[] = [
         title: "Rekap Warga",
         url: "/rekap-warga",
         icon: Users,
+        roles: ["admin", "petugas_bsu", "petugas_bsi"],
       },
       {
         title: "Riwayat Transaksi",
         url: "/history",
         icon: History,
+        roles: ["admin", "petugas_bsu", "petugas_bsi"],
       },
     ],
   },
@@ -80,11 +110,12 @@ const groups: { label: string; items: NavItem[] }[] = [
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
   const navGroups = groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.adminOnly || isAdmin),
+      items: group.items.filter(
+        (item) => !item.roles || (user && item.roles.includes(user.role)),
+      ),
     }))
     .filter((group) => group.items.length > 0);
   return (

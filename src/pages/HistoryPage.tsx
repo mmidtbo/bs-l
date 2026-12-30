@@ -239,12 +239,6 @@ export function HistoryPage() {
     setExpandedIndukId((prev) => (prev === id ? null : id));
   const handleTogglePengepulDetail = (id: string) =>
     setExpandedPengepulId((prev) => (prev === id ? null : id));
-  // Jumping from a BSU -> BSI row straight to that BSU's warga deposits makes stock checking fast.
-  const handleLihatSetoranWarga = (idBankSampah: string) => {
-    setWargaBsuId(idBankSampah);
-    handleTabChange("warga-bsu");
-  };
-
   // Linking a sent deposit to its BSI setoran lets petugas verify the exact handoff.
   const handleLihatSetoranBsi = (idBankSampah: string, idPenjualan: string) => {
     setIndukBsuId(idBankSampah);
@@ -627,14 +621,13 @@ export function HistoryPage() {
                   <TableHead className="text-right">Total Berat</TableHead>
                   <TableHead className="text-right">Total Uang</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {indukLoading
                   ? Array.from({ length: 5 }).map((_, index) => (
                       <TableRow key={index}>
-                        <TableCell colSpan={7}>
+                        <TableCell colSpan={6}>
                           <Skeleton className="h-8 w-full" />
                         </TableCell>
                       </TableRow>
@@ -687,22 +680,10 @@ export function HistoryPage() {
                             <TableCell>
                               <Badge variant="default">Lunas</Badge>
                             </TableCell>
-                            <TableCell className="text-right">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  handleLihatSetoranWarga(item.bank_sampah.id)
-                                }
-                              >
-                                Setoran Warga
-                              </Button>
-                            </TableCell>
                           </TableRow>
                           {expanded && (
                             <TableRow>
-                              <TableCell colSpan={7} className="bg-muted/30">
+                              <TableCell colSpan={6} className="bg-muted/30">
                                 <div className="space-y-2 py-1">
                                   <p className="text-xs font-medium text-muted-foreground">
                                     Detail setoran · transaksi pembayaran:{" "}

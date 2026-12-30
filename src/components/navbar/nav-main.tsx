@@ -6,6 +6,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import type { PetugasRole } from "@/lib/types";
 import type { LucideIcon } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -13,7 +14,7 @@ export type NavItem = {
   title: string;
   url: string;
   icon?: LucideIcon;
-  adminOnly?: boolean;
+  roles?: PetugasRole[];
 };
 
 export function NavMain({

@@ -5,6 +5,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
+import type { PetugasRole, User } from "@/lib/types";
 import { AccountPage } from "@/pages/AccountPage";
 import { BankSampahPage } from "@/pages/BankSampahPage";
 import { HargaSampahPage } from "@/pages/HargaSampahPage";
@@ -20,12 +21,33 @@ import { WargaPage } from "@/pages/WargaPage";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { RekapWargaPage } from "./pages/RekapWargaPage";
 
+function defaultPathForRole(user: User | null): string {
+  if (user?.role === "petugas_bsu") return "/penimbangan";
+  if (user?.role === "petugas_bsi") return "/penjualan-pengepul";
+  return "/jenis-sampah";
+}
+
+function HomeRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={defaultPathForRole(user)} replace />;
+}
+
 function RequireAuth() {
   const { user } = useAuth();
   const location = useLocation();
 
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  return <Outlet />;
+}
+
+function RequireRoles({ roles }: { roles: PetugasRole[] }) {
+  const { user } = useAuth();
+
+  if (!user || !roles.includes(user.role)) {
+    return <Navigate to={defaultPathForRole(user)} replace />;
   }
 
   return <Outlet />;
@@ -89,31 +111,45 @@ function AppContent() {
     <Routes>
       <Route
         path="/login"
-        element={user ? <Navigate to="/" replace /> : <LoginPage />}
+        element={
+          user ? <Navigate to={defaultPathForRole(user)} replace /> : <LoginPage />
+        }
       />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/jenis-sampah" replace />} />
-          <Route path="jenis-sampah" element={<JenisSampahPage />} />
-          <Route path="harga-sampah" element={<HargaSampahPage />} />
-          <Route path="penimbangan" element={<PenimbanganPage />} />
-          <Route path="penjualan-induk" element={<PenjualanIndukPage />} />
+          <Route index element={<HomeRedirect />} />
           <Route
-            path="penjualan-pengepul"
-            element={<PenjualanPengepulPage />}
-          />
-          <Route path="history" element={<HistoryPage />} />
-          <Route path="bank-sampah" element={<BankSampahPage />} />
-          <Route path="warga" element={<WargaPage />} />
-          <Route path="pengepul" element={<PengepulPage />} />
-          <Route path="rekap-warga" element={<RekapWargaPage />} />
-          <Route path="account" element={<AccountPage />} />
-          <Route element={<RequireAdmin />}>
-            <Route path="petugas" element={<PetugasPage />} />
+            element={
+              <RequireRoles roles={["admin", "petugas_bsu", "petugas_bsi"]} />
+            }
+          >
+            <Route path="jenis-sampah" element={<JenisSampahPage />} />
+            <Route path="harga-sampah" element={<HargaSampahPage />} />
+            <Route path="bank-sampah" element={<BankSampahPage />} />
+            <Route path="rekap-warga" element={<RekapWargaPage />} />
+            <Route path="history" element={<HistoryPage />} />
           </Route>
+          <Route element={<RequireRoles roles={["admin", "petugas_bsu"]} />}>
+            <Route path="warga" element={<WargaPage />} />
+            <Route path="penimbangan" element={<PenimbanganPage />} />
+            <Route path="penjualan-induk" element={<PenjualanIndukPage />} />
+          </Route>
+          <Route element={<RequireRoles roles={["admin", "petugas_bsi"]} />}>
+            <Route path="pengepul" element={<PengepulPage />} />
+            <Route
+              path="penjualan-pengepul"
+              element={<PenjualanPengepulPage />}
+            />
+          </Route>
+          <Route element={<RequireRoles roles={["admin"]} />}>
+            <Route element={<RequireAdmin />}>
+              <Route path="petugas" element={<PetugasPage />} />
+            </Route>
+          </Route>
+          <Route path="account" element={<AccountPage />} />
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<HomeRedirect />} />
     </Routes>
   );
 }
