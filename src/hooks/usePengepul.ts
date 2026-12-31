@@ -17,16 +17,19 @@ export function usePengepul({
   page,
   pageSize,
   search,
+  enabled = true,
 }: {
   page: number;
   pageSize: number;
   search?: string;
+  enabled?: boolean;
 }) {
   const queryClient = useQueryClient();
   const term = search?.trim() ?? "";
 
   const query = useQuery({
     queryKey: ["pengepul", page, pageSize, term],
+    enabled,
     queryFn: async (): Promise<MasterList<Pengepul>> => {
       const params = new URLSearchParams({
         page: String(page),
@@ -36,7 +39,8 @@ export function usePengepul({
       const response = await apiSafe.get<MasterList<Pengepul>>(
         `${PENGEPUL}?${params}`,
       );
-      if (response.error) throw new Error(response.error);
+      if (response.error)
+        throw new ApiError(response.error, response.status);
       return response.data ?? EMPTY;
     },
   });
@@ -47,7 +51,7 @@ export function usePengepul({
   const create = useMutation({
     mutationFn: async (payload: PengepulPayload) => {
       const res = await apiSafe.post<{ data: Pengepul }>(PENGEPUL, payload);
-      if (res.error) throw new Error(res.error);
+      if (res.error) throw new ApiError(res.error, res.status);
       return res.data;
     },
     onError: (err) => toast.error(err.message),
@@ -69,7 +73,7 @@ export function usePengepul({
         `${PENGEPUL}/${id}`,
         payload,
       );
-      if (res.error) throw new Error(res.error);
+      if (res.error) throw new ApiError(res.error, res.status);
       return res.data;
     },
     onError: (err) => toast.error(err.message),
@@ -85,7 +89,7 @@ export function usePengepul({
         `${PENGEPUL}/delete`,
         { id },
       );
-      if (res.error) throw new Error(res.error);
+      if (res.error) throw new ApiError(res.error, res.status);
       return res.data;
     },
     onError: (err) => toast.error(err.message),

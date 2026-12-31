@@ -105,12 +105,14 @@ export function usePenjualanPengepulRiwayat({
   page,
   pageSize,
   search,
+  enabled = true,
 }: {
   idBankSampah?: string;
   idPengepul?: string;
   page: number;
   pageSize: number;
   search?: string;
+  enabled?: boolean;
 }) {
   const term = search?.trim() ?? "";
   const query = useQuery({
@@ -123,6 +125,7 @@ export function usePenjualanPengepulRiwayat({
       pageSize,
       term,
     ],
+    enabled,
     queryFn: async (): Promise<MasterList<PenjualanPengepulRiwayatItem>> => {
       const params = new URLSearchParams({
         page: String(page),

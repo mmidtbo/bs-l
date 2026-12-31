@@ -96,7 +96,7 @@ const groups: { label: string; items: NavItem[] }[] = [
         title: "Rekap Warga",
         url: "/rekap-warga",
         icon: Users,
-        roles: ["admin", "petugas_bsu", "petugas_bsi"],
+        roles: ["admin", "petugas_bsu"],
       },
       {
         title: "Riwayat Transaksi",

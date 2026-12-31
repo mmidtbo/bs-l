@@ -62,22 +62,43 @@ function formatKg(kg: number): string {
 
 export function HistoryPage() {
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get("tab");
-  const initialBsu = searchParams.get("id_bank_sampah") ?? "";
-  const [tab, setTab] = React.useState<TabKey>(
-    initialTab === "bsu-bsi" || initialTab === "bsi-pengepul"
-      ? initialTab
-      : "warga-bsu",
+  const isBsiPetugas = user?.role === "petugas_bsi";
+  const isBsuPetugas = user?.role === "petugas_bsu";
+  const canViewWargaBsuTab = !isBsiPetugas;
+  const canViewBsiPengepulTab = !isBsuPetugas;
+  const allowedTabs = React.useMemo(() => {
+    const tabs: TabKey[] = [];
+    if (canViewWargaBsuTab) tabs.push("warga-bsu");
+    tabs.push("bsu-bsi");
+    if (canViewBsiPengepulTab) tabs.push("bsi-pengepul");
+    return tabs;
+  }, [canViewWargaBsuTab, canViewBsiPengepulTab]);
+  const defaultTab: TabKey = canViewWargaBsuTab ? "warga-bsu" : "bsu-bsi";
+  const resolveTab = React.useCallback(
+    (value: string | null): TabKey =>
+      value && allowedTabs.includes(value as TabKey)
+        ? (value as TabKey)
+        : defaultTab,
+    [allowedTabs, defaultTab],
   );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialBsu = searchParams.get("id_bank_sampah") ?? "";
+  const [tab, setTab] = React.useState<TabKey>(() =>
+    resolveTab(searchParams.get("tab")),
+  );
+
+  React.useEffect(() => {
+    if (!allowedTabs.includes(tab)) setTab(resolveTab(tab));
+  }, [allowedTabs, tab, resolveTab]);
   const [wargaBsuId, setWargaBsuId] = React.useState(initialBsu);
   const [wargaStatus, setWargaStatus] = React.useState<"all" | StatusSetor>(
     "belum",
   );
-  const [indukBsuId, setIndukBsuId] = React.useState(ALL_BSU);
+  const [indukBsuId, setIndukBsuId] = React.useState(
+    isBsuPetugas ? (user?.id_bank_sampah ?? "") : ALL_BSU,
+  );
   const [wargaSearch, setWargaSearch] = React.useState("");
   const [indukSearch, setIndukSearch] = React.useState("");
-  const isBsiPetugas = user?.role === "petugas_bsi";
   const [pengepulBsiId, setPengepulBsiId] = React.useState(
     isBsiPetugas ? (user?.id_bank_sampah ?? "") : ALL_BSI,
   );
@@ -118,10 +139,16 @@ export function HistoryPage() {
 
   // Warga -> BSU history requires a BSU, so fall back to the logged-in unit or the first one.
   React.useEffect(() => {
-    if (wargaBsuId || bsuOptions.length === 0) return;
+    if (!canViewWargaBsuTab || wargaBsuId || bsuOptions.length === 0) return;
     const own = bsuOptions.find((option) => option.id === user?.id_bank_sampah);
     setWargaBsuId(own?.id ?? bsuOptions[0].id);
-  }, [wargaBsuId, bsuOptions, user?.id_bank_sampah]);
+  }, [canViewWargaBsuTab, wargaBsuId, bsuOptions, user?.id_bank_sampah]);
+
+  React.useEffect(() => {
+    if (!isBsuPetugas || indukBsuId || bsuOptions.length === 0) return;
+    const own = bsuOptions.find((option) => option.id === user?.id_bank_sampah);
+    setIndukBsuId(own?.id ?? bsuOptions[0].id);
+  }, [isBsuPetugas, indukBsuId, bsuOptions, user?.id_bank_sampah]);
 
   React.useEffect(() => {
     setWargaPage(1);
@@ -147,7 +174,7 @@ export function HistoryPage() {
     isError: wargaError,
     refetch: refetchWarga,
   } = usePenimbanganRiwayat({
-    idBankSampah: wargaBsuId || undefined,
+    idBankSampah: canViewWargaBsuTab ? wargaBsuId || undefined : undefined,
     page: wargaPage,
     pageSize: PAGE_SIZE,
     search: debouncedWargaSearch,
@@ -163,7 +190,8 @@ export function HistoryPage() {
     isError: indukError,
     refetch: refetchInduk,
   } = usePenjualanIndukRiwayat({
-    idBankSampah: indukBsuId === ALL_BSU ? undefined : indukBsuId,
+    idBankSampah:
+      indukBsuId === ALL_BSU || !indukBsuId ? undefined : indukBsuId,
     page: indukPage,
     pageSize: PAGE_SIZE,
     search: debouncedIndukSearch,
@@ -174,7 +202,7 @@ export function HistoryPage() {
     isLoading: pengepulOptionsLoading,
     isError: pengepulOptionsError,
     refetch: refetchPengepulOptions,
-  } = usePengepul({ page: 1, pageSize: 100 });
+  } = usePengepul({ page: 1, pageSize: 100, enabled: canViewBsiPengepulTab });
   const {
     records: pengepulRecords,
     total: pengepulTotal,
@@ -190,6 +218,7 @@ export function HistoryPage() {
     page: pengepulPage,
     pageSize: PAGE_SIZE,
     search: debouncedPengepulSearch,
+    enabled: canViewBsiPengepulTab,
   });
 
   // Dropping onto an out-of-range page after filtering would render an empty table.
@@ -212,8 +241,7 @@ export function HistoryPage() {
   }, [pengepulTotalPages, pengepulPage]);
 
   const handleTabChange = (value: string) => {
-    const next: TabKey =
-      value === "bsu-bsi" || value === "bsi-pengepul" ? value : "warga-bsu";
+    const next = resolveTab(value);
     setTab(next);
     setSearchParams(
       (prev) => {
@@ -258,8 +286,11 @@ export function HistoryPage() {
             Riwayat Transaksi
           </h1>
           <p className="text-muted-foreground">
-            Pantau seluruh riwayat setoran warga ke BSU, penyerahan BSU ke BSI,
-            dan penjualan BSI ke pengepul.
+            {isBsuPetugas
+              ? "Pantau riwayat setoran warga ke BSU dan penyerahan BSU ke BSI."
+              : isBsiPetugas
+                ? "Pantau riwayat setoran BSU ke BSI dan penjualan BSI ke pengepul."
+                : "Pantau seluruh riwayat setoran warga ke BSU, penyerahan BSU ke BSI, dan penjualan BSI ke pengepul."}
           </p>
         </div>
       </div>
@@ -276,287 +307,303 @@ export function HistoryPage() {
         className="w-full min-w-0"
       >
         <TabsList className="w-full max-w-full justify-start overflow-x-auto flex-nowrap">
-          <TabsTrigger value="warga-bsu" className="shrink-0">
-            Setoran Warga ke BSU ({wargaTotal})
-          </TabsTrigger>
+          {canViewWargaBsuTab && (
+            <TabsTrigger value="warga-bsu" className="shrink-0">
+              Setoran Warga ke BSU ({wargaTotal})
+            </TabsTrigger>
+          )}
           <TabsTrigger value="bsu-bsi" className="shrink-0">
             Setoran BSU ke BSI ({indukTotal})
           </TabsTrigger>
-          <TabsTrigger value="bsi-pengepul" className="shrink-0">
-            {pengepulError ? (
-              <span>
-                Jual BSI ke Pengepul (
-                <span className="text-destructive">!</span>)
-              </span>
-            ) : (
-              `Jual BSI ke Pengepul (${pengepulTotal})`
-            )}
-          </TabsTrigger>
+          {canViewBsiPengepulTab && (
+            <TabsTrigger value="bsi-pengepul" className="shrink-0">
+              {pengepulError ? (
+                <span>
+                  Jual BSI ke Pengepul (
+                  <span className="text-destructive">!</span>)
+                </span>
+              ) : (
+                `Jual BSI ke Pengepul (${pengepulTotal})`
+              )}
+            </TabsTrigger>
+          )}
         </TabsList>
 
-        <TabsContent value="warga-bsu" className="space-y-4 mt-4">
-          <Card>
-            <CardContent className="space-y-3">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                <div className="space-y-1.5 w-full lg:max-w-xs">
-                  <Label htmlFor="history-warga-bsu">BSU Penerima</Label>
-                  <Select
-                    value={wargaBsuId}
-                    onValueChange={handleSelectWargaBsu}
-                    disabled={bankLoading || bsuOptions.length === 0}
-                  >
-                    <SelectTrigger id="history-warga-bsu" className="w-full">
-                      <SelectValue placeholder="Pilih BSU" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {bsuOptions.map((option) => (
-                        <SelectItem key={option.id} value={option.id}>
-                          {option.nama}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5 w-full lg:max-w-44">
-                  <Label htmlFor="history-status-setor">Status Setor</Label>
-                  <Select
-                    value={wargaStatus}
-                    onValueChange={(value) =>
-                      setWargaStatus(value as "all" | StatusSetor)
-                    }
-                  >
-                    <SelectTrigger id="history-status-setor" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="belum">Belum Disetor</SelectItem>
-                      <SelectItem value="sudah">Sudah Disetor</SelectItem>
-                      <SelectItem value="all">Semua</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="relative w-full lg:max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                  <Input
-                    value={wargaSearch}
-                    onChange={(e) => setWargaSearch(e.target.value)}
-                    placeholder="Cari warga, petugas, atau jenis sampah..."
-                    className="pl-9 pr-9"
-                    disabled={!wargaBsuId}
-                  />
-                  {wargaSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setWargaSearch("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      aria-label="Hapus pencarian"
+        {canViewWargaBsuTab && (
+          <TabsContent value="warga-bsu" className="space-y-4 mt-4">
+            <Card>
+              <CardContent className="space-y-3">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="space-y-1.5 w-full lg:max-w-xs">
+                    <Label htmlFor="history-warga-bsu">BSU Penerima</Label>
+                    <Select
+                      value={wargaBsuId}
+                      onValueChange={handleSelectWargaBsu}
+                      disabled={isBsuPetugas || bankLoading || bsuOptions.length === 0}
                     >
-                      <X className="size-3.5" />
-                    </button>
-                  )}
+                      <SelectTrigger id="history-warga-bsu" className="w-full">
+                        <SelectValue placeholder="Pilih BSU" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {bsuOptions.map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {option.nama}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5 w-full lg:max-w-44">
+                    <Label htmlFor="history-status-setor">Status Setor</Label>
+                    <Select
+                      value={wargaStatus}
+                      onValueChange={(value) =>
+                        setWargaStatus(value as "all" | StatusSetor)
+                      }
+                    >
+                      <SelectTrigger
+                        id="history-status-setor"
+                        className="w-full"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="belum">Belum Disetor</SelectItem>
+                        <SelectItem value="sudah">Sudah Disetor</SelectItem>
+                        <SelectItem value="all">Semua</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="relative w-full lg:max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                    <Input
+                      value={wargaSearch}
+                      onChange={(e) => setWargaSearch(e.target.value)}
+                      placeholder="Cari warga, petugas, atau jenis sampah..."
+                      className="pl-9 pr-9"
+                      disabled={!wargaBsuId}
+                    />
+                    {wargaSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setWargaSearch("")}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label="Hapus pencarian"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Menampilkan setoran berstatus Belum Disetor secara bawaan. Klik
-                baris untuk melihat rincian berat per jenis sampah, atau klik
-                status Sudah Disetor untuk membuka detail penyerahan ke BSI.
-              </p>
-            </CardContent>
-          </Card>
+                <p className="text-xs text-muted-foreground">
+                  Menampilkan setoran berstatus Belum Disetor secara bawaan.
+                  Klik baris untuk melihat rincian berat per jenis sampah, atau
+                  klik status Sudah Disetor untuk membuka detail penyerahan ke
+                  BSI.
+                </p>
+              </CardContent>
+            </Card>
 
-          <div className="rounded-lg border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8" />
-                  <TableHead>Tanggal</TableHead>
-                  <TableHead>Warga</TableHead>
-                  <TableHead>Jenis Transaksi</TableHead>
-                  <TableHead>Status Setor</TableHead>
-                  <TableHead className="text-right">Total Berat</TableHead>
-                  <TableHead className="text-right">Total Harga</TableHead>
-                  <TableHead>Petugas</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {wargaLoading
-                  ? Array.from({ length: 5 }).map((_, index) => (
-                      <TableRow key={index}>
-                        <TableCell colSpan={8}>
-                          <Skeleton className="h-8 w-full" />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  : wargaRecords.map((item) => {
-                      const expanded = expandedWargaId === item.id;
-                      return (
-                        <React.Fragment key={item.id}>
-                          <TableRow
-                            className="cursor-pointer"
-                            onClick={() => handleToggleWargaDetail(item.id)}
-                          >
-                            <TableCell>
-                              {expanded ? (
-                                <ChevronUp className="size-4 text-muted-foreground" />
-                              ) : (
-                                <ChevronDown className="size-4 text-muted-foreground" />
-                              )}
-                            </TableCell>
-                            <TableCell className="text-xs whitespace-nowrap">
-                              {formatTanggal(item.tanggal)}
-                            </TableCell>
-                            <TableCell className="font-medium">
-                              {item.warga.nama_lengkap || "-"}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">setor_sampah</Badge>
-                            </TableCell>
-                            <TableCell
-                              onClick={(e) => e.stopPropagation()}
-                              className="whitespace-nowrap"
+            <div className="rounded-lg border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-8" />
+                    <TableHead>Tanggal</TableHead>
+                    <TableHead>Warga</TableHead>
+                    <TableHead>Jenis Transaksi</TableHead>
+                    <TableHead>Status Setor</TableHead>
+                    <TableHead className="text-right">Total Berat</TableHead>
+                    <TableHead className="text-right">Total Harga</TableHead>
+                    <TableHead>Petugas</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {wargaLoading
+                    ? Array.from({ length: 5 }).map((_, index) => (
+                        <TableRow key={index}>
+                          <TableCell colSpan={8}>
+                            <Skeleton className="h-8 w-full" />
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    : wargaRecords.map((item) => {
+                        const expanded = expandedWargaId === item.id;
+                        return (
+                          <React.Fragment key={item.id}>
+                            <TableRow
+                              className="cursor-pointer"
+                              onClick={() => handleToggleWargaDetail(item.id)}
                             >
-                              {item.id_penjualan_ke_induk ? (
-                                <Button
-                                  type="button"
-                                  variant="link"
-                                  size="sm"
-                                  className="h-auto p-0"
-                                  onClick={() =>
-                                    handleLihatSetoranBsi(
-                                      wargaBsuId,
-                                      item.id_penjualan_ke_induk as string,
-                                    )
-                                  }
-                                >
-                                  <Badge variant="default">Sudah Disetor</Badge>
-                                </Button>
-                              ) : (
-                                <Badge variant="outline">Belum Disetor</Badge>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right whitespace-nowrap">
-                              {formatKg(item.total_berat)} kg
-                            </TableCell>
-                            <TableCell className="text-right font-medium whitespace-nowrap">
-                              {formatRupiah(item.total_harga)}
-                            </TableCell>
-                            <TableCell className="text-xs">
-                              {item.petugas.nama_lengkap}
-                            </TableCell>
-                          </TableRow>
-                          {expanded && (
-                            <TableRow>
-                              <TableCell colSpan={8} className="bg-muted/30">
-                                <div className="space-y-2 py-1">
-                                  <p className="text-xs font-medium text-muted-foreground">
-                                    Detail timbangan · transaksi:{" "}
-                                    <span className="font-mono break-all">
-                                      {item.transaksi_id || "-"}
-                                    </span>
-                                  </p>
-                                  <div className="rounded-md border bg-background">
-                                    <Table>
-                                      <TableHeader>
-                                        <TableRow>
-                                          <TableHead>Jenis Sampah</TableHead>
-                                          <TableHead className="text-right">
-                                            Berat
-                                          </TableHead>
-                                          <TableHead className="text-right">
-                                            Harga Nasabah
-                                          </TableHead>
-                                          <TableHead className="text-right">
-                                            Subtotal
-                                          </TableHead>
-                                        </TableRow>
-                                      </TableHeader>
-                                      <TableBody>
-                                        {item.details.map((detail, index) => (
-                                          <TableRow key={`${item.id}-${index}`}>
-                                            <TableCell>
-                                              {detail.nama_sampah}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                              {formatKg(detail.berat_kg)}{" "}
-                                              {detail.satuan}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                              {formatRupiah(detail.harga)}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                              {formatRupiah(detail.subtotal)}
-                                            </TableCell>
-                                          </TableRow>
-                                        ))}
-                                      </TableBody>
-                                    </Table>
-                                  </div>
-                                </div>
+                              <TableCell>
+                                {expanded ? (
+                                  <ChevronUp className="size-4 text-muted-foreground" />
+                                ) : (
+                                  <ChevronDown className="size-4 text-muted-foreground" />
+                                )}
+                              </TableCell>
+                              <TableCell className="text-xs whitespace-nowrap">
+                                {formatTanggal(item.tanggal)}
+                              </TableCell>
+                              <TableCell className="font-medium">
+                                {item.warga.nama_lengkap || "-"}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="secondary">Setor Sampah</Badge>
+                              </TableCell>
+                              <TableCell
+                                onClick={(e) => e.stopPropagation()}
+                                className="whitespace-nowrap"
+                              >
+                                {item.id_penjualan_ke_induk ? (
+                                  <Button
+                                    type="button"
+                                    variant="link"
+                                    size="sm"
+                                    className="h-auto p-0"
+                                    onClick={() =>
+                                      handleLihatSetoranBsi(
+                                        wargaBsuId,
+                                        item.id_penjualan_ke_induk as string,
+                                      )
+                                    }
+                                  >
+                                    <Badge variant="default">
+                                      Sudah Disetor
+                                    </Badge>
+                                  </Button>
+                                ) : (
+                                  <Badge variant="outline">Belum Disetor</Badge>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right whitespace-nowrap">
+                                {formatKg(item.total_berat)} kg
+                              </TableCell>
+                              <TableCell className="text-right font-medium whitespace-nowrap">
+                                {formatRupiah(item.total_harga)}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {item.petugas.nama_lengkap}
                               </TableCell>
                             </TableRow>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-              </TableBody>
-            </Table>
-          </div>
-
-          {!wargaLoading && (wargaError || wargaRecords.length === 0) && (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              {wargaError ? (
-                <>
-                  <p className="text-destructive">
-                    Gagal memuat setoran warga.
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-2"
-                    onClick={() => refetchWarga()}
-                  >
-                    Coba Lagi
-                  </Button>
-                </>
-              ) : wargaStatus === "belum" ? (
-                "Belum ada setoran warga yang menunggu dikirim ke BSI untuk BSU ini."
-              ) : wargaStatus === "sudah" ? (
-                "Belum ada setoran warga yang sudah dikirim ke BSI untuk BSU ini."
-              ) : (
-                "Belum ada setoran warga untuk BSU ini."
-              )}
+                            {expanded && (
+                              <TableRow>
+                                <TableCell colSpan={8} className="bg-muted/30">
+                                  <div className="space-y-2 py-1">
+                                    <p className="text-xs font-medium text-muted-foreground">
+                                      Detail timbangan · transaksi:{" "}
+                                      <span className="font-mono break-all">
+                                        {item.transaksi_id || "-"}
+                                      </span>
+                                    </p>
+                                    <div className="rounded-md border bg-background">
+                                      <Table>
+                                        <TableHeader>
+                                          <TableRow>
+                                            <TableHead>Jenis Sampah</TableHead>
+                                            <TableHead className="text-right">
+                                              Berat
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                              Harga Nasabah
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                              Subtotal
+                                            </TableHead>
+                                          </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                          {item.details.map((detail, index) => (
+                                            <TableRow
+                                              key={`${item.id}-${index}`}
+                                            >
+                                              <TableCell>
+                                                {detail.nama_sampah}
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap">
+                                                {formatKg(detail.berat_kg)}{" "}
+                                                {detail.satuan}
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap">
+                                                {formatRupiah(detail.harga)}
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap">
+                                                {formatRupiah(detail.subtotal)}
+                                              </TableCell>
+                                            </TableRow>
+                                          ))}
+                                        </TableBody>
+                                      </Table>
+                                    </div>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                </TableBody>
+              </Table>
             </div>
-          )}
 
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              Halaman {wargaPage} dari {Math.max(wargaTotalPages, 1)} ·{" "}
-              {wargaTotal} transaksi
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={wargaPage <= 1 || wargaLoading || wargaFetching}
-                onClick={() => setWargaPage((prev) => prev - 1)}
-              >
-                <ChevronLeft className="size-4" />
-                Sebelumnya
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={
-                  wargaPage >= wargaTotalPages || wargaLoading || wargaFetching
-                }
-                onClick={() => setWargaPage((prev) => prev + 1)}
-              >
-                Berikutnya
-                <ChevronRight className="size-4" />
-              </Button>
+            {!wargaLoading && (wargaError || wargaRecords.length === 0) && (
+              <div className="py-6 text-center text-sm text-muted-foreground">
+                {wargaError ? (
+                  <>
+                    <p className="text-destructive">
+                      Gagal memuat setoran warga.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => refetchWarga()}
+                    >
+                      Coba Lagi
+                    </Button>
+                  </>
+                ) : wargaStatus === "belum" ? (
+                  "Belum ada setoran warga yang menunggu dikirim ke BSI untuk BSU ini."
+                ) : wargaStatus === "sudah" ? (
+                  "Belum ada setoran warga yang sudah dikirim ke BSI untuk BSU ini."
+                ) : (
+                  "Belum ada setoran warga untuk BSU ini."
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                Halaman {wargaPage} dari {Math.max(wargaTotalPages, 1)} ·{" "}
+                {wargaTotal} transaksi
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={wargaPage <= 1 || wargaLoading || wargaFetching}
+                  onClick={() => setWargaPage((prev) => prev - 1)}
+                >
+                  <ChevronLeft className="size-4" />
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    wargaPage >= wargaTotalPages ||
+                    wargaLoading ||
+                    wargaFetching
+                  }
+                  onClick={() => setWargaPage((prev) => prev + 1)}
+                >
+                  Berikutnya
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
             </div>
-          </div>
-        </TabsContent>
+          </TabsContent>
+        )}
 
         <TabsContent value="bsu-bsi" className="space-y-4 mt-4">
           <Card>
@@ -567,13 +614,15 @@ export function HistoryPage() {
                   <Select
                     value={indukBsuId}
                     onValueChange={handleSelectIndukBsu}
-                    disabled={bankLoading}
+                    disabled={isBsuPetugas || bankLoading || bsuOptions.length === 0}
                   >
                     <SelectTrigger id="history-induk-bsu" className="w-full">
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih BSU" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={ALL_BSU}>Semua BSU</SelectItem>
+                      {!isBsuPetugas && (
+                        <SelectItem value={ALL_BSU}>Semua BSU</SelectItem>
+                      )}
                       {bsuOptions.map((option) => (
                         <SelectItem key={option.id} value={option.id}>
                           {option.nama}
@@ -603,10 +652,8 @@ export function HistoryPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Setoran BSU ke BSI dicatat <strong>lunas otomatis</strong>. Saat
-                disimpan, backend langsung mencatat transaksi{" "}
-                <code>pembayaran_induk</code> (margin BSU) dan menambah saldo
-                kas BSU.
+                Semua setoran BSU ke BSI berstatus Lunas secara otomatis dan
+                langsung menambah saldo kas BSU.
               </p>
             </CardContent>
           </Card>
@@ -793,262 +840,273 @@ export function HistoryPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="bsi-pengepul" className="space-y-4 mt-4">
-          <Card>
-            <CardContent className="space-y-3">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                <div className="space-y-1.5 w-full lg:max-w-xs">
-                  <Label htmlFor="history-pengepul-bsi">BSI Penjual</Label>
-                  <Select
-                    value={pengepulBsiId}
-                    onValueChange={setPengepulBsiId}
-                    disabled={
-                      isBsiPetugas || bankLoading || bsiOptions.length === 0
-                    }
-                  >
-                    <SelectTrigger id="history-pengepul-bsi" className="w-full">
-                      <SelectValue placeholder="Pilih BSI" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {!isBsiPetugas && (
-                        <SelectItem value={ALL_BSI}>Semua BSI</SelectItem>
-                      )}
-                      {bsiOptions.map((option) => (
-                        <SelectItem key={option.id} value={option.id}>
-                          {option.nama}
+        {canViewBsiPengepulTab && (
+          <TabsContent value="bsi-pengepul" className="space-y-4 mt-4">
+            <Card>
+              <CardContent className="space-y-3">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="space-y-1.5 w-full lg:max-w-xs">
+                    <Label htmlFor="history-pengepul-bsi">BSI Penjual</Label>
+                    <Select
+                      value={pengepulBsiId}
+                      onValueChange={setPengepulBsiId}
+                      disabled={
+                        isBsiPetugas || bankLoading || bsiOptions.length === 0
+                      }
+                    >
+                      <SelectTrigger
+                        id="history-pengepul-bsi"
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Pilih BSI" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {!isBsiPetugas && (
+                          <SelectItem value={ALL_BSI}>Semua BSI</SelectItem>
+                        )}
+                        {bsiOptions.map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {option.nama}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5 w-full lg:max-w-xs">
+                    <Label htmlFor="history-pengepul">Pengepul</Label>
+                    <Select
+                      value={pengepulId}
+                      onValueChange={setPengepulId}
+                      disabled={pengepulOptionsLoading}
+                    >
+                      <SelectTrigger id="history-pengepul" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={ALL_PENGEPUL}>
+                          Semua Pengepul
                         </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                        {pengepulOptions.map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {option.nama}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="relative w-full lg:max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                    <Input
+                      value={pengepulSearch}
+                      onChange={(e) => setPengepulSearch(e.target.value)}
+                      placeholder="Cari BSI, pengepul, petugas, atau jenis sampah..."
+                      className="pl-9 pr-9"
+                    />
+                    {pengepulSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setPengepulSearch("")}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label="Hapus pencarian"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-1.5 w-full lg:max-w-xs">
-                  <Label htmlFor="history-pengepul">Pengepul</Label>
-                  <Select
-                    value={pengepulId}
-                    onValueChange={setPengepulId}
-                    disabled={pengepulOptionsLoading}
-                  >
-                    <SelectTrigger id="history-pengepul" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL_PENGEPUL}>
-                        Semua Pengepul
-                      </SelectItem>
-                      {pengepulOptions.map((option) => (
-                        <SelectItem key={option.id} value={option.id}>
-                          {option.nama}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="relative w-full lg:max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                  <Input
-                    value={pengepulSearch}
-                    onChange={(e) => setPengepulSearch(e.target.value)}
-                    placeholder="Cari BSI, pengepul, petugas, atau jenis sampah..."
-                    className="pl-9 pr-9"
-                  />
-                  {pengepulSearch && (
+                {pengepulOptionsError && (
+                  <p className="text-xs text-destructive">
+                    Daftar pengepul gagal dimuat.{" "}
                     <button
                       type="button"
-                      onClick={() => setPengepulSearch("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      aria-label="Hapus pencarian"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-              {pengepulOptionsError && (
-                <p className="text-xs text-destructive">
-                  Daftar pengepul gagal dimuat.{" "}
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => refetchPengepulOptions()}
-                  >
-                    Coba Lagi
-                  </button>
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <div className="rounded-lg border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8" />
-                  <TableHead>Tanggal Jual</TableHead>
-                  <TableHead>BSI</TableHead>
-                  <TableHead>Pengepul</TableHead>
-                  <TableHead className="text-right">Total Berat</TableHead>
-                  <TableHead className="text-right">Total Pendapatan</TableHead>
-                  <TableHead>Petugas</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pengepulLoading
-                  ? Array.from({ length: 5 }).map((_, index) => (
-                      <TableRow key={index}>
-                        <TableCell colSpan={7}>
-                          <Skeleton className="h-8 w-full" />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  : pengepulRecords.map((item) => {
-                      const expanded = expandedPengepulId === item.id;
-                      return (
-                        <React.Fragment key={item.id}>
-                          <TableRow
-                            className="cursor-pointer"
-                            onClick={() => handleTogglePengepulDetail(item.id)}
-                          >
-                            <TableCell>
-                              {expanded ? (
-                                <ChevronUp className="size-4 text-muted-foreground" />
-                              ) : (
-                                <ChevronDown className="size-4 text-muted-foreground" />
-                              )}
-                            </TableCell>
-                            <TableCell className="text-xs whitespace-nowrap">
-                              {formatTanggal(item.tanggal_jual)}
-                            </TableCell>
-                            <TableCell className="font-medium">
-                              {item.bank_sampah.nama}
-                            </TableCell>
-                            <TableCell>{item.pengepul.nama}</TableCell>
-                            <TableCell className="text-right whitespace-nowrap">
-                              {formatKg(item.total_berat)} kg
-                            </TableCell>
-                            <TableCell className="text-right font-medium whitespace-nowrap">
-                              {formatRupiah(item.total_pendapatan)}
-                            </TableCell>
-                            <TableCell className="text-xs">
-                              {item.petugas.nama_lengkap}
-                            </TableCell>
-                          </TableRow>
-                          {expanded && (
-                            <TableRow>
-                              <TableCell colSpan={7} className="bg-muted/30">
-                                <div className="space-y-2 py-1">
-                                  <p className="text-xs font-medium text-muted-foreground">
-                                    Detail penjualan · transaksi:{" "}
-                                    <span className="font-mono break-all">
-                                      {item.transaksi_id || "-"}
-                                    </span>
-                                  </p>
-                                  <div className="rounded-md border bg-background overflow-x-auto">
-                                    <Table>
-                                      <TableHeader>
-                                        <TableRow>
-                                          <TableHead>Jenis Sampah</TableHead>
-                                          <TableHead className="text-right">
-                                            Berat
-                                          </TableHead>
-                                          <TableHead className="text-right">
-                                            Harga Pengepul
-                                          </TableHead>
-                                          <TableHead className="text-right">
-                                            Subtotal
-                                          </TableHead>
-                                        </TableRow>
-                                      </TableHeader>
-                                      <TableBody>
-                                        {item.details.map((detail, index) => (
-                                          <TableRow key={`${item.id}-${index}`}>
-                                            <TableCell>
-                                              {detail.nama_sampah}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                              {formatKg(detail.berat_kg)}{" "}
-                                              {detail.satuan}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                              {formatRupiah(
-                                                detail.harga_satuan,
-                                              )}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                              {formatRupiah(detail.subtotal)}
-                                            </TableCell>
-                                          </TableRow>
-                                        ))}
-                                      </TableBody>
-                                    </Table>
-                                  </div>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-              </TableBody>
-            </Table>
-          </div>
-
-          {!pengepulLoading &&
-            (pengepulError || pengepulRecords.length === 0) && (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                {pengepulError ? (
-                  <>
-                    <p className="text-destructive">
-                      {pengepulLoadError ??
-                        "Gagal memuat penjualan ke pengepul."}
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-2"
-                      onClick={() => refetchPengepul()}
+                      className="underline"
+                      onClick={() => refetchPengepulOptions()}
                     >
                       Coba Lagi
-                    </Button>
-                  </>
-                ) : (
-                  "Belum ada penjualan ke pengepul."
+                    </button>
+                  </p>
                 )}
-              </div>
-            )}
+              </CardContent>
+            </Card>
 
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              Halaman {pengepulPage} dari {Math.max(pengepulTotalPages, 1)} ·{" "}
-              {pengepulTotal} penjualan
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={
-                  pengepulPage <= 1 || pengepulLoading || pengepulFetching
-                }
-                onClick={() => setPengepulPage((prev) => prev - 1)}
-              >
-                <ChevronLeft className="size-4" />
-                Sebelumnya
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={
-                  pengepulPage >= pengepulTotalPages ||
-                  pengepulLoading ||
-                  pengepulFetching
-                }
-                onClick={() => setPengepulPage((prev) => prev + 1)}
-              >
-                Berikutnya
-                <ChevronRight className="size-4" />
-              </Button>
+            <div className="rounded-lg border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-8" />
+                    <TableHead>Tanggal Jual</TableHead>
+                    <TableHead>BSI</TableHead>
+                    <TableHead>Pengepul</TableHead>
+                    <TableHead className="text-right">Total Berat</TableHead>
+                    <TableHead className="text-right">
+                      Total Pendapatan
+                    </TableHead>
+                    <TableHead>Petugas</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pengepulLoading
+                    ? Array.from({ length: 5 }).map((_, index) => (
+                        <TableRow key={index}>
+                          <TableCell colSpan={7}>
+                            <Skeleton className="h-8 w-full" />
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    : pengepulRecords.map((item) => {
+                        const expanded = expandedPengepulId === item.id;
+                        return (
+                          <React.Fragment key={item.id}>
+                            <TableRow
+                              className="cursor-pointer"
+                              onClick={() =>
+                                handleTogglePengepulDetail(item.id)
+                              }
+                            >
+                              <TableCell>
+                                {expanded ? (
+                                  <ChevronUp className="size-4 text-muted-foreground" />
+                                ) : (
+                                  <ChevronDown className="size-4 text-muted-foreground" />
+                                )}
+                              </TableCell>
+                              <TableCell className="text-xs whitespace-nowrap">
+                                {formatTanggal(item.tanggal_jual)}
+                              </TableCell>
+                              <TableCell className="font-medium">
+                                {item.bank_sampah.nama}
+                              </TableCell>
+                              <TableCell>{item.pengepul.nama}</TableCell>
+                              <TableCell className="text-right whitespace-nowrap">
+                                {formatKg(item.total_berat)} kg
+                              </TableCell>
+                              <TableCell className="text-right font-medium whitespace-nowrap">
+                                {formatRupiah(item.total_pendapatan)}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {item.petugas.nama_lengkap}
+                              </TableCell>
+                            </TableRow>
+                            {expanded && (
+                              <TableRow>
+                                <TableCell colSpan={7} className="bg-muted/30">
+                                  <div className="space-y-2 py-1">
+                                    <p className="text-xs font-medium text-muted-foreground">
+                                      Detail penjualan · transaksi:{" "}
+                                      <span className="font-mono break-all">
+                                        {item.transaksi_id || "-"}
+                                      </span>
+                                    </p>
+                                    <div className="rounded-md border bg-background overflow-x-auto">
+                                      <Table>
+                                        <TableHeader>
+                                          <TableRow>
+                                            <TableHead>Jenis Sampah</TableHead>
+                                            <TableHead className="text-right">
+                                              Berat
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                              Harga Pengepul
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                              Subtotal
+                                            </TableHead>
+                                          </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                          {item.details.map((detail, index) => (
+                                            <TableRow
+                                              key={`${item.id}-${index}`}
+                                            >
+                                              <TableCell>
+                                                {detail.nama_sampah}
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap">
+                                                {formatKg(detail.berat_kg)}{" "}
+                                                {detail.satuan}
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap">
+                                                {formatRupiah(
+                                                  detail.harga_satuan,
+                                                )}
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap">
+                                                {formatRupiah(detail.subtotal)}
+                                              </TableCell>
+                                            </TableRow>
+                                          ))}
+                                        </TableBody>
+                                      </Table>
+                                    </div>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                </TableBody>
+              </Table>
             </div>
-          </div>
-        </TabsContent>
+
+            {!pengepulLoading &&
+              (pengepulError || pengepulRecords.length === 0) && (
+                <div className="py-6 text-center text-sm text-muted-foreground">
+                  {pengepulError ? (
+                    <>
+                      <p className="text-destructive">
+                        {pengepulLoadError ??
+                          "Gagal memuat penjualan ke pengepul."}
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-2"
+                        onClick={() => refetchPengepul()}
+                      >
+                        Coba Lagi
+                      </Button>
+                    </>
+                  ) : (
+                    "Belum ada penjualan ke pengepul."
+                  )}
+                </div>
+              )}
+
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                Halaman {pengepulPage} dari {Math.max(pengepulTotalPages, 1)} ·{" "}
+                {pengepulTotal} penjualan
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    pengepulPage <= 1 || pengepulLoading || pengepulFetching
+                  }
+                  onClick={() => setPengepulPage((prev) => prev - 1)}
+                >
+                  <ChevronLeft className="size-4" />
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    pengepulPage >= pengepulTotalPages ||
+                    pengepulLoading ||
+                    pengepulFetching
+                  }
+                  onClick={() => setPengepulPage((prev) => prev + 1)}
+                >
+                  Berikutnya
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+            </div>
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

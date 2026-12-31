@@ -126,11 +126,11 @@ function AppContent() {
             <Route path="jenis-sampah" element={<JenisSampahPage />} />
             <Route path="harga-sampah" element={<HargaSampahPage />} />
             <Route path="bank-sampah" element={<BankSampahPage />} />
-            <Route path="rekap-warga" element={<RekapWargaPage />} />
             <Route path="history" element={<HistoryPage />} />
           </Route>
           <Route element={<RequireRoles roles={["admin", "petugas_bsu"]} />}>
             <Route path="warga" element={<WargaPage />} />
+            <Route path="rekap-warga" element={<RekapWargaPage />} />
             <Route path="penimbangan" element={<PenimbanganPage />} />
             <Route path="penjualan-induk" element={<PenjualanIndukPage />} />
           </Route>

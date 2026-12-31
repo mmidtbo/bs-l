@@ -200,17 +200,26 @@
 ========================================= */
 
 @page {
-  size: 58mm 90mm;
+  size: 58mm 110mm;
   margin: 0;
 }
 
 @media print {
-  html,
+  html {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
   body {
     width: 58mm !important;
     height: auto !important;
     min-height: 0 !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     overflow: visible !important;
     background: white !important;
