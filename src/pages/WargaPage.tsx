@@ -87,7 +87,8 @@ export function WargaPage() {
     search: debouncedSearch,
     idBankSampah: unitFilter === "all" ? undefined : unitFilter,
   });
-  const { options: bankOptions, isError: optionsError } = useBankSampahOptions();
+  const { options: bankOptions, isError: optionsError } =
+    useBankSampahOptions();
   // Warga only belong to a BSU, even when the directory also lists BSI units.
   const options = React.useMemo(
     () => bankOptions.filter((option) => option.tipe === "bsu"),
@@ -288,13 +289,13 @@ export function WargaPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
-                        <span>{item.bank_sampah?.nama ?? "-"}</span>
-                        {item.bank_sampah && (
+                        <span>{item.nama_bank_sampah ?? "-"}</span>
+                        {item.tipe_bank_sampah && (
                           <Badge
                             variant="outline"
                             className="w-fit text-[10px] leading-none"
                           >
-                            {item.bank_sampah.tipe.toUpperCase()}
+                            {item.tipe_bank_sampah.toUpperCase()}
                           </Badge>
                         )}
                       </div>

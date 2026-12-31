@@ -135,15 +135,16 @@ export interface Warga {
   alamat: string | null;
   kontak: string | null;
   status: "aktif" | "nonaktif";
-  id_bank_sampah: string;
   saldo: string | number;
   created_at: string;
-  bank_sampah?: {
-    nama: string;
-    alamat: string | null;
-    kontak: string | null;
-    tipe: BankSampahTipe;
-  } | null;
+  id_bank_sampah: string;
+  nama_bank_sampah: string | null;
+  tipe_bank_sampah: BankSampahTipe | null;
+  alamat_bank_sampah: string | null;
+  kontak_bank_sampah: string | null;
+  status_bank_sampah: "aktif" | "nonaktif" | null;
+  created_at_bank_sampah: string | null;
+  saldo_bank_sampah: string | number | null;
 }
 
 export interface MasterMeta {
