@@ -233,7 +233,7 @@
     inset: auto !important;
     top: auto !important;
     left: auto !important;
-    transform: none !important;
+    /* transform: none !important; */
     width: 58mm !important;
     max-width: none !important;
     min-width: 0 !important;
