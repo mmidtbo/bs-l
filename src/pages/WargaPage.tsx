@@ -36,6 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useAuth } from "@/hooks/useAuth";
 import { useBankSampahOptions } from "@/hooks/useBankSampah";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useWarga } from "@/hooks/useWarga";
@@ -59,9 +60,13 @@ const EMPTY_FORM = {
 };
 
 export function WargaPage() {
+  const { user } = useAuth();
+  const isBsuPetugas = user?.role === "petugas_bsu";
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState("");
-  const [unitFilter, setUnitFilter] = React.useState("all");
+  const [unitFilter, setUnitFilter] = React.useState(
+    isBsuPetugas ? (user?.id_bank_sampah ?? "") : "all",
+  );
   const [showDialog, setShowDialog] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState<Warga | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<Warga | null>(null);
@@ -85,15 +90,26 @@ export function WargaPage() {
     page,
     pageSize: PAGE_SIZE,
     search: debouncedSearch,
-    idBankSampah: unitFilter === "all" ? undefined : unitFilter,
+    idBankSampah:
+      unitFilter === "all" || !unitFilter ? undefined : unitFilter,
+    enabled: !isBsuPetugas || !!unitFilter,
   });
-  const { options: bankOptions, isError: optionsError } =
-    useBankSampahOptions();
+  const {
+    options: bankOptions,
+    isError: optionsError,
+    isLoading: bankLoading,
+  } = useBankSampahOptions();
   // Warga only belong to a BSU, even when the directory also lists BSI units.
   const options = React.useMemo(
     () => bankOptions.filter((option) => option.tipe === "bsu"),
     [bankOptions],
   );
+
+  React.useEffect(() => {
+    if (!isBsuPetugas || unitFilter || options.length === 0) return;
+    const own = options.find((option) => option.id === user?.id_bank_sampah);
+    setUnitFilter(own?.id ?? options[0].id);
+  }, [isBsuPetugas, unitFilter, options, user?.id_bank_sampah]);
 
   // Falling off the last page after a delete would show an empty table.
   React.useEffect(() => {
@@ -110,7 +126,9 @@ export function WargaPage() {
     setForm({
       ...EMPTY_FORM,
       // Most users register warga at their own unit, so preselect the first one.
-      idBankSampah: options[0]?.id ?? "",
+      idBankSampah: isBsuPetugas
+        ? unitFilter || options[0]?.id || ""
+        : options[0]?.id ?? "",
     });
     setFormError("");
     setShowDialog(true);
@@ -213,12 +231,18 @@ export function WargaPage() {
               </button>
             )}
           </div>
-          <Select value={unitFilter} onValueChange={setUnitFilter}>
+          <Select
+            value={unitFilter}
+            onValueChange={setUnitFilter}
+            disabled={isBsuPetugas || bankLoading || options.length === 0}
+          >
             <SelectTrigger className="w-full sm:w-56">
-              <SelectValue />
+              <SelectValue placeholder="Pilih Bank Sampah" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Semua Bank Sampah</SelectItem>
+              {!isBsuPetugas && (
+                <SelectItem value="all">Semua Bank Sampah</SelectItem>
+              )}
               {options.map((option) => (
                 <SelectItem key={option.id} value={option.id}>
                   {option.nama}
@@ -397,6 +421,7 @@ export function WargaPage() {
               <Select
                 value={form.idBankSampah}
                 onValueChange={(v) => setForm({ ...form, idBankSampah: v })}
+                disabled={isBsuPetugas}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Pilih bank sampah unit" />

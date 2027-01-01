@@ -15,6 +15,7 @@ export type NavItem = {
   url: string;
   icon?: LucideIcon;
   roles?: PetugasRole[];
+  superUserOnly?: boolean;
 };
 
 export function NavMain({

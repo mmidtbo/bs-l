@@ -56,11 +56,8 @@ function RequireRoles({ roles }: { roles: PetugasRole[] }) {
 function RequireAdmin() {
   const { user } = useAuth();
 
-  if (user?.role !== "admin") {
-    return <Navigate to="/" replace />;
-  }
-  if (user.isSuperUser === false) {
-    return <Navigate to="/" replace />;
+  if (!user || user.role !== "admin" || user.isSuperUser !== true) {
+    return <Navigate to={defaultPathForRole(user)} replace />;
   }
 
   return <Outlet />;

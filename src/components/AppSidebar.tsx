@@ -63,6 +63,7 @@ const groups: { label: string; items: NavItem[] }[] = [
         url: "/petugas",
         icon: UserPlus,
         roles: ["admin"],
+        superUserOnly: true,
       },
     ],
   },
@@ -114,7 +115,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => !item.roles || (user && item.roles.includes(user.role)),
+        (item) =>
+          (!item.roles || (user && item.roles.includes(user.role))) &&
+          (!item.superUserOnly || user?.isSuperUser === true),
       ),
     }))
     .filter((group) => group.items.length > 0);

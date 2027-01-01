@@ -19,17 +19,20 @@ export function useWarga({
   pageSize,
   search,
   idBankSampah,
+  enabled = true,
 }: {
   page: number;
   pageSize: number;
   search?: string;
   idBankSampah?: string;
+  enabled?: boolean;
 }) {
   const queryClient = useQueryClient();
   const term = search?.trim() ?? "";
 
   const query = useQuery({
     queryKey: ["warga", page, pageSize, term, idBankSampah ?? "all"],
+    enabled,
     queryFn: async (): Promise<MasterList<Warga>> => {
       const params = new URLSearchParams({
         page: String(page),
