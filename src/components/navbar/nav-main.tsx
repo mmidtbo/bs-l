@@ -34,7 +34,7 @@ export function NavMain({
         <SidebarGroup key={group.label}>
           <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
           <SidebarGroupContent className="flex flex-col gap-2">
-            <SidebarMenu>
+            <SidebarMenu className="gap-1.5 md:gap-0">
               {group.items.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
@@ -44,6 +44,7 @@ export function NavMain({
                       if (isMobile) setOpenMobile(false);
                     }}
                     tooltip={item.title}
+                    className="h-11 gap-3 px-3 text-[15px] md:h-8 md:gap-2 md:px-2 md:text-sm [&_svg]:size-5 md:[&_svg]:size-4"
                   >
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>
