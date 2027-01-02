@@ -5,6 +5,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import type { PetugasRole } from "@/lib/types";
 import type { LucideIcon } from "lucide-react";
@@ -25,6 +26,8 @@ export function NavMain({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isMobile, setOpenMobile } = useSidebar();
+
   return (
     <>
       {groups.map((group) => (
@@ -36,7 +39,10 @@ export function NavMain({
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     isActive={location.pathname === item.url}
-                    onClick={() => navigate(item.url)}
+                    onClick={() => {
+                      navigate(item.url);
+                      if (isMobile) setOpenMobile(false);
+                    }}
                     tooltip={item.title}
                   >
                     {item.icon && <item.icon />}

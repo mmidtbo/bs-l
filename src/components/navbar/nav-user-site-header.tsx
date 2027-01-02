@@ -42,7 +42,7 @@ import { toast } from "sonner";
 import * as React from "react";
 
 export function NavUser() {
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
@@ -153,7 +153,12 @@ export function NavUser() {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem onClick={() => navigate("/account")}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    navigate("/account");
+                    if (isMobile) setOpenMobile(false);
+                  }}
+                >
                   <BadgeCheck />
                   Account
                 </DropdownMenuItem>
